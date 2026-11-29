@@ -291,7 +291,7 @@ function Caption({
       {children}
       <span className="gb-caption">
         <span className="swap-in" key={caption}>
-          {caption.replace(PARENS_RE, "")}
+          {caption.replaceAll(PARENS_RE, "")}
         </span>
       </span>{" "}
       <span aria-hidden="true" className="paren">
