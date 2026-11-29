@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
 export const DEFAULT_ORIGIN = "https://rex.wf";
+// Both hosts serve the same pages; search engines get one of them as the original.
+export const CANONICAL_ORIGIN = "https://mridul.sh";
 const PUBLIC_HOSTS = new Map([
   ["mridul.sh", "mridul.sh"],
   ["rex.wf", "rex.wf"],

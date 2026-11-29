@@ -9,7 +9,7 @@ import CornerNotes, { FIRST_PAINT_SCRIPT } from "@/components/corner-notes";
 import NotFoundPage from "@/components/not-found";
 import { getIdentity, LINKS } from "@/lib/content";
 import { baseUrlOf, pageMeta, preloadFont, RSS_LINK } from "@/lib/head";
-import { getSiteInfo } from "@/lib/site";
+import { CANONICAL_ORIGIN, getSiteInfo } from "@/lib/site";
 import { useBeacon } from "@/lib/use-stats";
 import geistMonoWoff2 from "../fonts/geist-mono-core.woff2?url";
 import instrumentWoff2 from "../fonts/instrument-serif-core.woff2?url";
@@ -38,12 +38,13 @@ export const Route = createRootRoute({
     );
     const title = found ? `${identity.name}'s space` : "not found";
     const description = "projects, writing, and whatever's playing.";
-    const homeUrl = new URL("/", baseUrl).href;
+    const homeUrl = new URL("/", CANONICAL_ORIGIN).href;
     const path = (matches.at(-1)?.pathname ?? "/").replace(
       TRAILING_SLASH_RE,
       "$1"
     );
     const pageUrl = new URL(path, baseUrl).href;
+    const canonicalUrl = new URL(path, CANONICAL_ORIGIN).href;
 
     return {
       meta: [
@@ -81,7 +82,7 @@ export const Route = createRootRoute({
         { rel: "icon", href: "/favicon.ico" },
         { rel: "apple-touch-icon", href: "/image.png" },
         RSS_LINK,
-        ...(found ? [{ rel: "canonical", href: pageUrl }] : []),
+        ...(found ? [{ rel: "canonical", href: canonicalUrl }] : []),
         {
           rel: "preconnect",
           href: "https://ingest.rex.wf",

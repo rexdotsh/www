@@ -8,6 +8,7 @@ import { baseUrlOf, embedLink, pageMeta, preloadFont } from "@/lib/head";
 import { getPost, metaLine, type TocEntry } from "@/lib/posts";
 import { getPostMeta } from "@/lib/posts-meta";
 import { SCALE, sfx } from "@/lib/sfx";
+import { CANONICAL_ORIGIN } from "@/lib/site";
 import { ogImageUrl } from "@/lib/utils";
 import newsreaderItalicWoff2 from "../../fonts/newsreader-italic-core.woff2?url";
 import newsreaderWoff2 from "../../fonts/newsreader-core.woff2?url";
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/blog/$slug")({
       return { meta: [{ title: "not found" }] };
     }
     const baseUrl = baseUrlOf(matches);
-    const url = `${baseUrl}/blog/${loaderData.slug}`;
+    const url = `${CANONICAL_ORIGIN}/blog/${loaderData.slug}`;
     const image = `/og/${loaderData.slug}.png`;
     return {
       meta: [
@@ -59,7 +60,7 @@ export const Route = createFileRoute("/blog/$slug")({
             author: {
               "@type": "Person",
               name: getIdentity(new URL(baseUrl).hostname).name,
-              url: baseUrl,
+              url: CANONICAL_ORIGIN,
             },
             datePublished: loaderData.date,
             description: loaderData.description,
