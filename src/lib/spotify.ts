@@ -23,19 +23,17 @@ export async function getNowPlaying(token: string, signal: AbortSignal) {
     if (!last?.ok) {
       throw new Error("Failed to fetch recently played");
     }
-    const data = (await last.json()) as {
-      items?: { track: RawTrack }[];
-    };
+    const data = await last.json<{ items?: { track: RawTrack }[] }>();
     return data.items?.[0] ? transform(data.items[0].track) : null;
   }
   void recent.then((last) => last?.body?.cancel());
   if (!response.ok) {
     throw new Error("Failed to fetch now playing");
   }
-  const data = (await response.json()) as {
+  const data = await response.json<{
     is_playing?: boolean;
     item?: RawTrack;
-  };
+  }>();
   return data.item ? transform(data.item, data.is_playing) : null;
 }
 

@@ -13,4 +13,4 @@ const PUNCTUATION_RE = /[^\p{L}\p{N}\s]/gu;
 
 export const isRude = (text: string) =>
   profanity.hasMatch(text) ||
-  profanity.hasMatch(text.replace(PUNCTUATION_RE, ""));
+  profanity.hasMatch(text.replaceAll(PUNCTUATION_RE, ""));

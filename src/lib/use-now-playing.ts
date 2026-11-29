@@ -32,7 +32,7 @@ export function useNowPlaying() {
           signal: abortController.signal,
         });
         if (response.ok) {
-          const data = (await response.json()) as NowPlaying | null;
+          const data = await response.json<NowPlaying | null>();
           setTrack((current) =>
             current?.id === data?.id && current?.isPlaying === data?.isPlaying
               ? current
@@ -45,7 +45,7 @@ export function useNowPlaying() {
             });
             // 4xx means no preview exists; 5xx and throws stay unresolved to retry.
             if (preview.ok) {
-              const { url } = (await preview.json()) as { url?: string };
+              const { url } = await preview.json<{ url?: string }>();
               previewId = data.id;
               setPreviewUrl(url ?? null);
             } else if (preview.status < 500) {
