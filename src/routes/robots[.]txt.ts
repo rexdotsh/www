@@ -1,17 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { resolveSiteInfo } from "@/lib/site";
+import { CANONICAL_ORIGIN, resolveSiteInfo } from "@/lib/site";
 import { notAllowed, STATIC_CACHE } from "@/server/api";
 
 export const Route = createFileRoute("/robots.txt")({
   server: {
     handlers: {
       GET: ({ request }) => {
-        const { baseUrl, isPublicHost } = resolveSiteInfo(request);
+        const { isPublicHost } = resolveSiteInfo(request);
         const robots = isPublicHost
           ? `User-agent: *
 Allow: /
 
-Sitemap: ${baseUrl}/sitemap.xml
+Sitemap: ${CANONICAL_ORIGIN}/sitemap.xml
 `
           : `User-agent: *
 Disallow: /
