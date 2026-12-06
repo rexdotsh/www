@@ -1,0 +1,85 @@
+import ConcurrencyChart from "../components/lab/concurrency-chart";
+import FarmTimeline from "../components/lab/farm-timeline";
+
+Six AI agents were making a React Native app faster (the findings are in [the first post](/blog/one-byte-of-webp)), and the work felt slow. They shared one MacBook: an M5 Pro with 18 cores and 48 GB, three iOS simulators, one or two Android emulators, and a lease tool copied from a shared office lab. Take a device, use it, give it back, and take a global "bench" lease for timed runs so nothing disturbs them. The agents weren't thinking slowly. They were standing in line.
+
+## Where 72 hours went
+
+The agent harness keeps every tool call in a SQLite log: what ran, when it started and when it finished. One day had 5,105 calls, 4,058 of them shell. I split each agent's wall time into seconds and gave every second one owner: waiting on a lease, device work, other tools, the model, or idle.
+
+Lease waits are the hard part to count, because 198 of the 277 lease-taking calls piped their output away with `2>&1 | tail -1`. So there are two figures. The lower bound, 26.2 hours, is the "waiting for X (held by Y)" lines the tool printed once a minute, where they survived. The replay, 44.4 hours, re-runs all 277 calls against each other's holds. On the 50 calls whose wait lines did survive, the replay gives 561 minutes against 576 printed, so it's close.
+
+Of 72 agent-hours that day:
+
+- **26–44 h (36–61%)** waiting for a lease;
+- 13.8 h of device work, timed benches included;
+- 5.2 h of model time, with 3–9 s to the first token even at 600–850k tokens of context;
+- under an hour of builds.
+
+<FarmTimeline />
+
+Three or four agents shared one emulator, and the replay puts 20 hours of waiting on that one device alone. The global bench lease was worse than it looked: some agent was waiting on it for 12.5 of the day's 13.3 hours, 3.4 of them at a time on average, while a bench actually held it for about 4.6. 43 calls waited out their whole timeout and did nothing. 26 took a device and then sat waiting for the bench lease while still holding the device, so the next agent waited on them.
+
+## The emulator was rendering on the CPU
+
+The headless emulator, started with `-no-window`, sat at 991% CPU doing nothing. The one with a window used 12%. Without a window the emulator rendered through SwiftShader, which does the GPU's work on the CPU, and it took about ten of the 18 cores.
+
+That fed straight into the queue. doubletake refuses to time anything while other processes hold more than half the cores, so benches stalled and got refused with lines like "other processes still used 10.3 of 18 cores (limit 9; qemu-system-aarch64-headless 9.7)". A stalled bench held the global lease longer, so everyone else waited longer.
+
+`-gpu host` puts the emulator on the Mac's GPU, through Metal, even without a window. The same headless emulator went to about 22% at idle and 77% under use; five of them busy at once came to about 560%. Booting from each agent's snapshot took 4.7 s instead of 24.
+
+## One slot per agent
+
+The fix for devices is not to share them. Each agent now gets a slot: its own checkout, its own simulator (a `xcrun simctl clone`, about 2 GB once booted), its own GPU emulator (7–8 GB) and its own Metro port. A small CLI hands out slots and runs builds and benches on them. Device waits went from 20–30 hours a day to zero, and stayed at zero over the next 240 lock requests and 31.6 agent-hours.
+
+Then five agents on that setup still spent 60% of their time waiting. Timed runs had one slot, so the queue had just moved to it, with every build queued behind the benches.
+
+## How many timed runs can share a Mac?
+
+A timed run needs a quiet machine, but how quiet? I ran A/A benches, the same release build on both sides so the right answer is zero, with one, two, three and four running at once on four simulators. Each was 8 pairs of iOS cold starts, with the busy-host refusal turned off so the raw noise showed.
+
+<ConcurrencyChart />
+
+There was no false verdict at any level: every bench said the same, or that it couldn't tell. But from three on, intervals start blowing up from 1–2 points to 4–10, and "can't tell" is no use to an agent waiting on an answer. So the pool runs two timed slots, with the busy limit at 10 cores, just above what those clean two-at-once runs saw. One of the single runs is in there too: it came out noisy because another agent's app was busy during its first two pairs, which is why a busy-host guard matters even with one bench.
+
+## Builds can't run beside a bench on this chip
+
+The obvious next step was to let builds run during benches at background priority, with `taskpolicy -b`. A native Android build that way, beside two A/A benches, made the intervals about eight times wider: 13 and 12 points. The spikes landed on both simulators in the same pairs, +11% and +9%, then −16% and −16%. That looks like shared memory bandwidth and heat rather than CPU time (inferred). The M5 Pro has no efficiency cores, just 6 "super" and 12 performance cores, so background priority lowers a build's place in line but can't move it off the cores the app is running on. The support is merged and switched off.
+
+## Builds between pairs
+
+What did work: a bench now checks for queued builds at the end of each pair, pauses, lets them run, warms both sides up again and carries on. An A/A with three 150-second native builds queued during two benches: both benches still said the same, with intervals of 0.80 and 0.89 points, and the builds waited 48, 100 and 100 seconds instead of the 20–30 minutes until a bench finished. Each pause cost the bench the build's 154 s plus two warm-up blocks. Those intervals are tighter than the plain two-at-once runs; I wouldn't read much into that from one run each.
+
+## 38-second release builds
+
+Most changes in this app are JS-only, and a release build was a native build. Now the build step checks a commit's native fingerprint, asset set, app config and environment, and when a cached release matches, it swaps in the new Hermes bundle instead of rebuilding. A native release took 350 s with a warm Gradle cache. The next commit, with 29 changed JS and TS files, went through in 38 s, installed and launched on the agent's emulator. In the next busy stretch, 17 of 20 release builds were swaps.
+
+## Benches that didn't know when to stop
+
+Once nobody was waiting on devices, the benches themselves were the cost:
+
+- an Android idle bench read −65% in every one of its first seven pairs, which decided it by pair 3, and it kept going until it hit the 60-minute deadline with no verdict;
+- a bench that hits its deadline now keeps its estimate and says it ran out of time;
+- profiling after a decided bench moved out of the timed hold;
+- one agent had a stale copy of doubletake that didn't know `--quick`, so it ran every case for 56 minutes; now every agent gets the pool's pinned copy;
+- the busy-host guard once read 61.6 of 18 cores busy, because a reused process id inherited a dead process's CPU time; processes are now keyed on id and start time.
+
+## Where it is now
+
+Share of agent time spent waiting, by setup:
+
+- shared devices behind leases, six agents: **69%**;
+- a slot per agent, one timed slot, five agents: **60%**;
+- two timed slots, a short first pass, a queue that keeps your place, three agents: **30%**;
+- plus builds between pairs, one or two agents: **6%**, which is light load, not proof;
+- all of it, with five agents again: **35%**.
+
+So still about a third under real load, now spread across benches waiting for benches and builds queued behind timed runs. Next is keeping anything heavy from running unleased during a bench, letting a capped bench resume instead of starting over, and then more Macs.
+
+## What I'd do from day one
+
+- Give every agent its own device. Simulators clone in seconds.
+- Put emulators on the GPU, even headless.
+- Measure where agent time goes from the harness's own logs before buying hardware.
+- Run an A/A at each level of concurrency before you choose one.
+- Never let a timed run's lock block untimed work.

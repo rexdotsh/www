@@ -14,7 +14,7 @@
   font-weight: 400 650;
   font-display: swap;
   src: url("./fonts/newsreader-ext.woff2") format("woff2");
-  unicode-range: U+A1-B6, U+B8-131, U+134-148, U+14A-17E;
+  unicode-range: U+A1-B6, U+B8-131, U+134-148, U+14A-17E, U+2212;
 }
 
 @font-face {
@@ -33,7 +33,7 @@
   font-weight: 400 650;
   font-display: swap;
   src: url("./fonts/newsreader-italic-ext.woff2") format("woff2");
-  unicode-range: U+A1-B6, U+B8-131, U+134-148, U+14A-17E;
+  unicode-range: U+A1-B6, U+B8-131, U+134-148, U+14A-17E, U+2212;
 }
 
 /* Metric-matched local fallbacks; see fonts.css. */

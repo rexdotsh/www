@@ -17,7 +17,7 @@
   src: url("./fonts/geist-mono-ext.woff2") format("woff2");
   unicode-range:
     U+A1-AC, U+AE-B6, U+B8-113, U+116-12B, U+12E-131, U+134-137, U+139-13E,
-    U+141-148, U+14A-14D, U+150-17E;
+    U+141-148, U+14A-14D, U+150-17E, U+2192, U+2212;
 }
 
 @font-face {

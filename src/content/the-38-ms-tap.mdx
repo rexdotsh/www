@@ -1,0 +1,82 @@
+import PairedRuns from "../components/lab/paired-runs";
+import TapToFrame from "../components/lab/tap-to-frame";
+
+Before a production React Native app could get faster, the measuring had to stop lying. Every story here sent an AI agent after a problem that wasn't in the app, or would have if the tool hadn't been fixed first. They're in the order I hit them. The app and the setup are in [the first post](/blog/one-byte-of-webp): a trading-card marketplace, agents with their own iOS simulators and Android emulators, and [doubletake](https://github.com/rexdotsh/doubletake) racing two builds in alternating pairs.
+
+## Tap to first frame
+
+The most direct number for "feels fast" is how long a tap takes to change the screen. doubletake measures it differently on each platform, because each platform gives you a different clock:
+
+- **iOS simulator:** the tap is sent through AXe, on the Mac's clock, and the answer is the first frame of the screen recording that differs from the one before the tap.
+- **Android emulator:** a Perfetto trace has the input event and the frame that presented its result, both on the device's clock.
+
+Both were checked against a planted delay. A build that sleeps 100 ms in the tap handler read 92 to 192 ms on iOS, and +87 to +99.5 ms on Android, with A/A runs inside ±3% and ±4.5%. Then the iOS survey of the app's main flows came back, and one number in it was wrong.
+
+## The 38 ms tap that read 1.7 s
+
+Opening a card's detail screen read 1.7 seconds, from the sixth open onwards. With taps 4 seconds apart instead of 2, it read 2.75 s. The video showed the screen pushing within a few hundred milliseconds, and some taps going back read 1–2 ms, which isn't possible. An earlier bug report had blamed the recording for ending 1.8 s early. It didn't.
+
+`simctl io recordVideo` writes H.264 with B-frames, so every frame has a decode time (DTS) about 1.09 s before its presentation time (PTS). Partway through this recording, at frame 565 of 1,518, about 13 seconds in, ffmpeg's best-effort timestamp logic decided the presentation times looked faulty and fell back to decode times. From that frame on, every frame was timed 1.09 s early.
+
+<TapToFrame />
+
+A response frame timed before its own tap can't be the response, so the matcher skipped it and took the next change it found. Under load the switch came sooner, and the last taps of a run found no change at all and were refused. The fix is to stop letting ffmpeg guess: read each frame's own PTS with ffprobe, pair them with the decoded frames in order, and refuse a timeline where a frame has no PTS or one goes backwards.
+
+```text
+ffprobe -v error -select_streams v:0 -show_entries frame=pts_time -of csv=p=0 tap.mp4
+```
+
+Re-read that way, the same recording has every open answering in 37–38 ms, which is the card's press feedback, and every back in 149–196 ms. Anything else timed from those recordings was affected too, including the visual launch metric: launches mostly finish before 13 seconds, so they mostly got away with it. If you time frames from simulator recordings, read the PTS yourself, and test on long recordings made while the machine is busy.
+
+## The hitch that was the display link waking up
+
+iOS had no frame metric at all, because the simulator doesn't give you one: Instruments' Animation Hitches template on the simulator records "Hitches is not supported on this platform". So doubletake's Swift SDK runs a `CADisplayLink` and uses Apple's definition, where a frame is late by whole display intervals.
+
+The first version found a 50 ms hitch on every single swipe, in a build with no jank in it. The display link speeds up from its idle rate when a touch starts, and the code divided the previous callback's gap by the upcoming interval, so the speed-up looked like three missed frames. Measuring each callback against the `targetTimestamp` the previous one was aiming for took that build to zero hitches, while a planted 50 ms stall in every tenth row still showed up, each one where it was planted. On Android the same metric comes from Perfetto's FrameTimeline, which knows when each frame was due and when it was presented.
+
+## Identical builds, 2.3% slower
+
+A docs-only PR, with byte-identical bundles on both sides, read cold-start CPU +2.3% [+1.0 … +3.9]: decided, worse, and wrong. That's what an A/A is for. Its job is to find out how wrong the tool is when the right answer is zero, and from then on PR cards print anything under that floor as "within noise": ±4% for cold start, ±8% for scroll and detail-screen CPU, ±10% for idle screens.
+
+<PairedRuns />
+
+Pairing is what makes intervals this tight possible. Each pair runs both builds back to back, a then b or b then a, alternating, so anything that drifts over the run (heat, caches, a daemon waking up) lands on both sides about equally. The verdict comes from the difference within each pair, not from two piles of numbers.
+
+Pairing doesn't help when the noise lands inside a pair. With a native Android build running beside it at background priority, single pairs swing by +11% and −16% and the interval is 12.8 points wide. doubletake calls that underpowered, says roughly how many pairs it would need, and doesn't pretend. The very first bench on this app ran beside an Xcode build, with a load of 94 on 10 cores, and its pairs swung by ±12%. Since then doubletake samples every other process's CPU once a second and refuses a block when they hold more than half the cores for 5 seconds.
+
+## Builds a day apart
+
+Two builds of the same commit, made a day apart, read −2.6% CPU and +25% peak memory. Rebuilding the base in the same hour gave the same and the same. I never found what changed in between. Both sides of an A/B now come out of the same environment in the same hour.
+
+## A day of measuring a modal
+
+For about a day after a new first-run modal shipped, the lab's emulator sat on it, and every bench in that window measured the modal instead of Home. Another night, a different agent installed its build mid-crawl the moment a device hold ended, and the memory and request numbers from that window were thrown out. A screenshot before trusting a night is cheap.
+
+## The metric that fired late
+
+The app reports an "app ready" event, and it's what the startup dashboards chart. It fires in the JS completion callback of the splash screen's fade. On iOS the native fade ends on the UI thread right on time, about 200 ms after it starts. The callback waits for the JS thread, and right then the JS thread is busy rendering the hidden tabs that native tabs preload, then running their effects. The median of 36 launches:
+
+- Home committed, then the intro skipped 20 ms later;
+- the fade starts 4 ms after that;
+- the hidden tabs mount 293 ms later;
+- "app ready" fires 264 ms after that.
+
+So the event over-reports iOS cold start by about 350 ms, and every dashboard built on it does too. Rendering the hidden tabs later, at idle priority, didn't move it and cost 12% more JS. The fix is to report the fade's start plus its length. That changes what the metric means, so it's a call for whoever owns the dashboard, not a quiet PR.
+
+## The emulator isn't a phone
+
+strobe refuses to time anything on an Android emulator: its timing, it says, describes no phone. I think that's right for absolute numbers and too strict for A/B. Two builds on the same emulator, alternating, is a fair race. But an emulator does bend some costs out of shape, and both of these came up in the [first post](/blog/one-byte-of-webp):
+
+- every GL call is a round trip from the guest to the host's GPU, so linking shaders took 3.5 s that a phone probably doesn't spend;
+- H.264 decodes in software, so swapping an animation for a video cost more on the emulator.
+
+When a fix only shows on the emulator, it gets said in the PR.
+
+## What I'd copy
+
+- Run an A/A before you trust any perf tool, and keep its floor.
+- Refuse instead of guessing. A refused bench on a busy machine is an answer.
+- Read frame times from the PTS, not from whatever your decoder settles on.
+- Time what the user sees, not when a callback runs.
+
+Next: [why the agents spent half their day in a queue](/blog/waiting-in-line), and how many timed runs one Mac can take before the numbers stop meaning anything.

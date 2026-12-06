@@ -38,15 +38,18 @@ PUNCTUATION = {0xA0, 0xB7, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x202
 LATIN = set(range(0xA0, 0x180))
 # ─ └ ├ █ ░: the parabox tree, the workshop gauges and the now-playing bar.
 BOX = {0x2500, 0x2514, 0x251C, 0x2588, 0x2591}
+# → and −: the numbers in the device-lab posts.
+MINUS = {0x2212}
+ARROW = {0x2192}
 
 FACES = [
     # css, family, style, file, source, axis limits (applied in order), features, core extras, ext extras
-    ("fonts.css", "Geist Mono Variable", "normal", "geist-mono", "geistmono/GeistMono[wght].ttf", [{"wght": (400, 700)}], [], BOX, set()),
+    ("fonts.css", "Geist Mono Variable", "normal", "geist-mono", "geistmono/GeistMono[wght].ttf", [{"wght": (400, 700)}], [], BOX, ARROW | MINUS),
     ("fonts.css", "Instrument Serif", "normal", "instrument-serif", "instrumentserif/InstrumentSerif-Regular.ttf", [], ["kern", "liga"], set(), set()),
     ("fonts.css", "Instrument Serif", "italic", "instrument-serif-italic", "instrumentserif/InstrumentSerif-Italic.ttf", [], ["kern", "liga"], set(), set()),
     # Pinning opsz before limiting wght matches the old Fontsource-based outlines.
-    ("fonts-body.css", "Newsreader Variable", "normal", "newsreader", "newsreader/Newsreader[opsz,wght].ttf", [{"opsz": 16}, {"wght": (400, 650)}], ["kern", "liga", "rvrn"], set(), set()),
-    ("fonts-body.css", "Newsreader Variable", "italic", "newsreader-italic", "newsreader/Newsreader-Italic[opsz,wght].ttf", [{"opsz": 16}, {"wght": (400, 650)}], ["kern", "liga", "rvrn"], set(), set()),
+    ("fonts-body.css", "Newsreader Variable", "normal", "newsreader", "newsreader/Newsreader[opsz,wght].ttf", [{"opsz": 16}, {"wght": (400, 650)}], ["kern", "liga", "rvrn"], set(), MINUS),
+    ("fonts-body.css", "Newsreader Variable", "italic", "newsreader-italic", "newsreader/Newsreader-Italic[opsz,wght].ttf", [{"opsz": 16}, {"wght": (400, 650)}], ["kern", "liga", "rvrn"], set(), MINUS),
 ]
 
 

@@ -4,6 +4,18 @@ import ParaboxContent, {
   readingTime as paraboxReadingTime,
   tableOfContents as paraboxToc,
 } from "@/content/parabox.mdx";
+import OneByteContent, {
+  readingTime as oneByteReadingTime,
+  tableOfContents as oneByteToc,
+} from "@/content/one-byte-of-webp.mdx";
+import TapContent, {
+  readingTime as tapReadingTime,
+  tableOfContents as tapToc,
+} from "@/content/the-38-ms-tap.mdx";
+import WaitingContent, {
+  readingTime as waitingReadingTime,
+  tableOfContents as waitingToc,
+} from "@/content/waiting-in-line.mdx";
 import { type PostMeta, POSTS_META } from "@/lib/posts-meta";
 
 type TocDepth = 2 | 3 | 4;
@@ -38,12 +50,21 @@ interface PostContent {
   toc: TocEntry[];
 }
 
+const content = (
+  Content: MDXContent,
+  readingTime: { minutes: number },
+  toc: MdxTocNode[]
+): PostContent => ({
+  Content,
+  readingMinutes: Math.max(1, Math.round(readingTime.minutes)),
+  toc: flattenToc(toc),
+});
+
 const CONTENT: Record<string, PostContent> = {
-  parabox: {
-    Content: ParaboxContent,
-    readingMinutes: Math.max(1, Math.round(paraboxReadingTime.minutes)),
-    toc: flattenToc(paraboxToc),
-  },
+  parabox: content(ParaboxContent, paraboxReadingTime, paraboxToc),
+  "one-byte-of-webp": content(OneByteContent, oneByteReadingTime, oneByteToc),
+  "the-38-ms-tap": content(TapContent, tapReadingTime, tapToc),
+  "waiting-in-line": content(WaitingContent, waitingReadingTime, waitingToc),
 };
 
 const POSTS: (PostMeta & PostContent)[] = POSTS_META.map((meta) => {

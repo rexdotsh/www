@@ -1,0 +1,116 @@
+import FrameStrip from "../components/lab/frame-strip";
+import ResultsChart from "../components/lab/results-chart";
+
+For a few weeks I've had a handful of AI agents working on one question: why does a production React Native app feel slow, and what actually makes it faster? The app is a trading-card marketplace: Expo, Hermes, a 24 MB JS bundle, a wallet SDK, payment SDKs and a busy home feed. The agents build it, install it on iOS simulators and Android emulators, tap through it, film it, and race two builds against each other until the difference has an interval, or the tool refuses to call it.
+
+Everything below came out of those runs. Very little of it is in any performance guide, because it's the kind of thing you only find by measuring an app nobody wrote for a benchmark.
+
+<ResultsChart />
+
+## One byte of WebP
+
+The logged-out first screen used 10–15% of a core with nothing happening on it. Profiles on both platforms put the time in animated WebP decoding: a full-screen onboarding animation, looping forever.
+
+An animated WebP keeps its loop count in the `ANIM` chunk, two bytes after the background colour, and zero means forever. Setting it to one is a one-byte change:
+
+```python
+data = bytearray(open("onboarding.webp", "rb").read())
+i = data.index(b"ANIM") + 12  # fourcc, chunk size, background colour
+data[i : i + 2] = (1).to_bytes(2, "little")  # loop count: 0 is forever
+open("onboarding.webp", "wb").write(data)
+```
+
+Idle CPU on the iOS simulator went from 169 to 74 ms a second, −54.8% [−57.4 … −51.6] over 8 pairs. The usual advice is to turn an animation like this into a video, so we tried that too. An H.264 copy saved only 9–15% on iOS, and on the Android emulator, which decodes H.264 in software, it cost more while it played: 622 ms a second against the WebP's 249.
+
+## A banner nobody could see
+
+Idle Home on Android drew 60 frames a second and used half a core with nothing moving. A simpleperf profile put about a third of the samples in WebView threads. A small promo banner was an animated SVG with CSS keyframes inside a WebView, and its RenderThread spent 528 ms of every 8 seconds drawing it. Hiding the banner took idle Home from about 500 to 340 ms a second.
+
+The worse case was when you couldn't see it at all. A native full-screen `Modal` covers the screen under it but doesn't detach it, so with the purchase sheet open the banner kept animating underneath: 419 ms a second and 60 fps, for a screen showing a still sheet. A pushed native-stack screen does detach what's under it, which is why most screens were fine and nobody noticed. The banner now takes a `covered` prop and pauses whenever an overlay is up: 419 to 48 ms a second, −89%, and 60 to 2.8 fps. A Perfetto trace agreed on its own: the WebView's browser and renderer threads went to zero.
+
+## A flag from someone else's manifest
+
+The previous store build against main showed first-launch peak memory up 27% [+23.7 … +31.3] on Android, and time to first frame up 6%. Nothing in the JS diff explained it. Hybrid builds did: old native code with the new JS was fine, and the new native code with the old JS wasn't.
+
+An identity-verification SDK declares `android:largeHeap="true"` in its own manifest. The manifest merger copies that onto your app, which raised the heap limit from 192 to 576 MiB, so ART stopped bothering to collect garbage during launch. The app allocated the same, it just collected later. A config plugin puts the flag back:
+
+```text
+<application android:largeHeap="false" tools:replace="android:largeHeap" />
+```
+
+Peak memory −15% [−21 … −10], 570 to 499 MiB, for 2.7% more CPU from collecting earlier. It's worth reading your merged manifest once. The flags in it are the ones that ship, whoever wrote them.
+
+## Screens that draw when nobody's looking
+
+A nightly crawl sat on every screen for 15 seconds, untouched, and recorded frames and CPU. 14 of about 30 screens drew around 60 fps at rest. Smooth looks fine, so nobody files a bug for it. The causes were small and everywhere:
+
+- a header avatar looping a 30 fps flame, which redrew the whole window on Android;
+- a support button that wiggled forever;
+- a masked view that called `setLayerType` on every frame, so Android redrew the whole screen (Home went from 60 to 0 fps and idle CPU −90% once it only did that when the mask changed);
+- a marquee, rotating banners and a pulsing "live" badge on the feed.
+
+<FrameStrip />
+
+The fix makes the avatar animate for 6 seconds per visit and the button wiggle three times. On an idle tab that took the frames from 36 a second, 64% of them janky, to none, and app CPU from 279 to 23 ms a second. A second change lets the feed and Home rest after 10 seconds without a touch: the feed went from 59.8 fps to zero and idle CPU −84%. Both are product calls as much as engineering ones, because a looping avatar is a design choice that costs a quarter of a core.
+
+## The leak was a back button
+
+Memory grew by about 190 MiB every time you went from Profile to Settings and back. Eight round trips added 1.5 GB on the iOS simulator.
+
+Back from Settings, and a few old deep links, went to a tab with a push from a screen that sits above the tab navigator. That doesn't switch tabs. It mounts a second copy of the whole tab navigator on top, with its own feed, its own queries and its own animations, and the first copy stays alive underneath.
+
+Going to the tab inside the navigator that's already open: +1,513 MiB to +7.7 MiB over 8 round trips, and JS CPU −78%. A sweep of every link into the tabs found more call sites, each worth 120–197 MiB per tap, and on Android the same fix cut growth by 65% [−69.2 … −62.6].
+
+## Home was waiting on two things
+
+A launch timeline (the platform's own log lines and the app's marks, with every gap a measured phase) had signed-in Home interactive at 4.6 s on the Android emulator, 2.8 s of it between the splash leaving and the list laying out. More marks put 2.31 s of that on one list request. Separately, the splash only faded once the auth SDK said it was ready, or after 5 seconds; on the iOS simulator that alone was 2.4 s.
+
+Showing the list saved from the last launch while it refreshes, and not waiting on the auth SDK: Home ready went from 4.16 to 1.61 s, and the list laid out 73.1% sooner [−76.2 … −70.7], over 16 launches a side. The iOS gain was never re-measured, which still bugs me.
+
+## Android starts its tabs late
+
+On Android the tabs are JS tabs, mounted lazily, so each tab's first request only started when you first pressed it. The first visit to Profile took 2.7 s to show a card. The tab layout now holds a plain query observer for each tab's first page, started 3 seconds after the tabs mount so cold start doesn't pay for it: Profile 2,730 to 379 ms, Marketplace 1,061 to 206 ms and Rewards 1,485 to 191 ms, medians over 7–8 pairs.
+
+iOS has the opposite problem. Native tabs preload every hidden tab right after launch, in one commit, which is about 550 ms of JS nobody sees. That comes back in [the next post](/blog/the-38-ms-tap), because it quietly broke a metric.
+
+## The pack opening
+
+The moment that matters most in this app is opening a pack: you pay, and cards come out. After "Pack purchased!" there were 1.7 seconds of black screen before the reveal started, because the intro waited for every pulled card's image. Starting it with the pack art while the card images load took that to 0.55 s, −1.13 s [−1.31 … −0.95], timed from video on iOS. A second change opens the reveal while the server is still assigning the cards, instead of after: purchase to the first reveal frame came 2.84 s sooner [−3.99 … −1.68].
+
+On the Android emulator about 3.5 seconds of dark remained, with the JS thread idle. A native profile of the animation runtime's render thread (it's Rive) put about half its CPU in `glGetActiveUniform` and `glGetProgramiv`: linking shader programs, on the first frame of every reveal. On the emulator each of those GL calls is a synchronous round trip from the guest to the host's GPU. Switching that one view to Rive's Vulkan backend: 3.45 to 0.98 s, −2.47 s [−2.83 … −2.12]. On a phone those calls are local and the driver caches compiled shaders, so the real stall is probably much shorter. That's inferred, not measured: there was no physical Android device to time it on. It also needs an SDK bump first, because the current version crashes on launch with Vulkan on a recent Pixel.
+
+## Smaller isn't faster
+
+The bundle diffs are exact, so these are certain:
+
+- a web3 library resolved to its ESM build from the root import and to its CommonJS build from subpath imports, so both shipped: −392 KiB;
+- matching that library to the version a payment SDK pins, and pinning a schema library to one version: −1,012 KiB and 1,109 fewer modules;
+- two crypto helpers down to one copy each: −115 KiB.
+
+None of it moved launch time, and neither did the biggest one. 32 translations were 38% of the JS bundle. Shipping them as assets made the JS 39% smaller and the over-the-air update 18% smaller, and cold start came out the same on both platforms. Metro's `inlineRequires` didn't move it either: 5,460 against 5,450 ms of CPU. My guess is that Hermes maps its bytecode instead of parsing it, so bytes nobody runs mostly cost download time, not launch time.
+
+## What didn't work
+
+Half of what looked like an obvious win wasn't one. Press "+ what didn't" on the chart at the top for the intervals:
+
+- pausing a marquee while it's off-screen was right for hidden tabs, and did nothing for the screen it's on: −0.7% [−1.8 … +0.8];
+- one audio player per mounted modal looked expensive, but loading the sound on demand: −0.9% [−3.3 … +1.6] over 18 pairs;
+- prerendering the hidden iOS tabs at idle priority, to spread out that 550 ms: app-ready +0.1% [−4.1 … +5.5], and 12% more JS CPU;
+- drawing the marquee's fading edges without a mask view: −1.0% [−2.7 … +0.1], unclear;
+- running the avatar at 30 fps instead of 60: −3.7% [−5.2 … −2.6], decided, but inside the ±10% noise floor for idle screens, so it didn't count.
+
+Without the pairs I'd have merged most of these, each with a confident PR description.
+
+## How it ran
+
+The agents are Claude models. Each one has its own simulator, emulator, checkout and Metro port on a MacBook, and every PR they open gets a review from a GPT model before I see it. They find things by crawling every screen at rest, profiling (simpleperf, Perfetto, Hermes sampling), filming, and reading launch timelines. Then they have to prove them.
+
+The proving is [doubletake](https://github.com/rexdotsh/doubletake), which I built for this. It installs two builds and runs them in alternating pairs, a then b, then b then a, and gives the primary metric a verdict with a 95% interval: faster, slower, the same within ±2%, or underpowered. It refuses to measure while something else on the machine holds too many cores. Its rules come from [strobe](https://github.com/anomalyco/strobe), which does the same for web pages and desktop apps; doubletake carries them to simulators and emulators and adds the React Native parts: launch timelines, render and request counts per screen, exact bundle diffs, tap latency and hitches.
+
+On this app it put a card on about 46 PRs (Android, four cases, 8 pairs each) and none of them flagged a regression. Every result, with its cause and whether it shipped, is in the repo as [findings on a production React Native app](https://github.com/rexdotsh/doubletake/blob/main/docs/production-app-findings.md).
+
+Two things took longer than any fix above, and they're the next two posts: [the measuring lied](/blog/the-38-ms-tap) before the app did, and [the agents spent half their day waiting](/blog/waiting-in-line) for a device.
+
+## Caveats
+
+These are lab numbers from an iOS simulator and an Android emulator on one Mac, with both builds on the same device in alternating pairs. Read them as relative: they say which build is faster and by about how much, not what a phone in someone's hand does. Production startup telemetry moved much less than the lab did, and I can't attribute what it did move. Some of these fixes haven't shipped yet: a few wait on a product call, and the native ones on a store build.
