@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { type CSSProperties, useEffect, useRef } from "react";
 import BackLink from "@/components/back-link";
 import TintStrips from "@/components/tint-strips";
 import { reducedMotion } from "@/lib/utils";
@@ -45,46 +46,28 @@ function forEachCell(
   }
 }
 
-const GLYPHS =
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*";
-
-function ScrambleLink({ text, to }: { text: string; to: "/" | "/blog" }) {
-  const [display, setDisplay] = useState(text);
-  const ref = useRef<ReturnType<typeof setInterval>>(undefined);
-
-  useEffect(() => () => clearInterval(ref.current), []);
-
-  const stop = () => {
-    clearInterval(ref.current);
-    setDisplay(text);
-  };
-
-  const start = () => {
-    let t = 0;
-    stop();
-    ref.current = setInterval(() => {
-      if (t >= text.length) return stop();
-      setDisplay(
-        Array.from(text, (ch, i) =>
-          ch === " " || i < t
-            ? ch
-            : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]
-        ).join("")
-      );
-      t += 1 / 3;
-    }, 30);
-  };
-
+function Bloom() {
   return (
-    <BackLink
-      className="rise mt-6 font-mono text-muted text-xs"
-      onMouseEnter={start}
-      onMouseLeave={stop}
-      style={{ animationDelay: "900ms" }}
-      to={to}
+    <svg
+      aria-hidden="true"
+      className="lost-bloom"
+      viewBox="0 0 19 22"
+      shapeRendering="crispEdges"
     >
-      {display}
-    </BackLink>
+      <path
+        fill="var(--muted)"
+        d="M9 22v-6H6v-1H4v-2H3v-2h3v1h2v1h1V8h1v10h1v-2h2v-1h4v2h-1v2h-2v1h-4v2Z"
+      />
+      <path
+        fill="var(--rose-1)"
+        d="M5 1h2v1h1V1h2V0h4v2h1v4h-1v2h-2v1H7V8H6V6H5Z"
+      />
+      <path
+        fill="var(--rose-3)"
+        d="M5 1h2v1h1v2h2v1h2v1h1v2h-2V7H9V6H7V5H5zm5-1h4v1h-3v1h-1v1H9V1h1z"
+      />
+      <path fill="var(--rose-0)" d="M11 2h2v1h-2zm-4 6h5v1H7z" />
+    </svg>
   );
 }
 
@@ -93,33 +76,7 @@ export default function NotFoundPage({ to = "/" }: { to?: "/" | "/blog" }) {
   const cellRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const mousePos = useRef<{ x: number; y: number } | null>(null);
   const frame = useRef(0);
-  const assembled = useRef(false);
-
-  useEffect(() => {
-    const cells = cellRefs.current;
-
-    const assembleTimeout = setTimeout(() => {
-      forEachCell((el) => {
-        el.style.transition =
-          "transform 0.8s var(--ease-spring), opacity 0.6s ease-out";
-        el.style.transform = "translate(0px, 0px)";
-        el.style.opacity = "1";
-      }, cells);
-    }, 100);
-
-    const interactiveTimeout = setTimeout(() => {
-      assembled.current = true;
-      forEachCell((el) => {
-        el.style.transition = "transform 0.3s ease-out, opacity 0.3s ease-out";
-      }, cells);
-    }, 1000);
-
-    return () => {
-      clearTimeout(assembleTimeout);
-      clearTimeout(interactiveTimeout);
-      cancelAnimationFrame(frame.current);
-    };
-  }, []);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   const repel = () => {
     frame.current = 0;
@@ -137,7 +94,7 @@ export default function NotFoundPage({ to = "/" }: { to?: "/" | "/blog" }) {
       const dist = Math.hypot(dx, dy);
 
       if (mp && dist < REPEL_RADIUS) {
-        const force = REPEL_STRENGTH / (dist * dist + 1);
+        const force = Math.min(42, REPEL_STRENGTH / (dist * dist + 1));
         const angle = Math.atan2(dy, dx);
         el.style.transform = `translate(${Math.cos(angle) * force}px, ${Math.sin(angle) * force}px)`;
         el.style.opacity = `${Math.max(0.2, dist / REPEL_RADIUS)}`;
@@ -150,7 +107,7 @@ export default function NotFoundPage({ to = "/" }: { to?: "/" | "/blog" }) {
 
   const setPointer = (pos: { x: number; y: number } | null) => {
     mousePos.current = pos;
-    if (assembled.current && !frame.current && !reducedMotion()) {
+    if (!frame.current && !reducedMotion()) {
       frame.current = requestAnimationFrame(repel);
     }
   };
@@ -158,7 +115,7 @@ export default function NotFoundPage({ to = "/" }: { to?: "/" | "/blog" }) {
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- visual effect
     <main
-      className="fixed inset-0 overflow-hidden paper text-ink"
+      className="fixed inset-0 overflow-x-hidden overflow-y-auto paper text-ink"
       onMouseLeave={() => setPointer(null)}
       onMouseMove={(e) => setPointer({ x: e.clientX, y: e.clientY })}
       onTouchEnd={() => setPointer(null)}
@@ -166,7 +123,7 @@ export default function NotFoundPage({ to = "/" }: { to?: "/" | "/blog" }) {
         setPointer({ x: e.touches[0].clientX, y: e.touches[0].clientY })
       }
     >
-      <div className="flex h-full flex-col items-center justify-center">
+      <div className="flex min-h-full flex-col items-center justify-center pt-32 pb-10">
         <div
           aria-label="404"
           className="relative w-[min(448px,85vw)]"
@@ -181,32 +138,51 @@ export default function NotFoundPage({ to = "/" }: { to?: "/" | "/blog" }) {
               const { x, y } = SCATTER_OFFSETS[idx];
               return (
                 <span
-                  className="absolute bg-rose bg-clip-content p-px"
+                  className="lost-pixel absolute bg-rose bg-clip-content p-px"
                   key={idx}
                   ref={(el) => {
                     cellRefs.current[idx] = el;
                   }}
-                  style={{
-                    left: `${(c / COLS) * 100}%`,
-                    top: `${(r / ROWS) * 100}%`,
-                    width: `${(1 / COLS) * 100}%`,
-                    height: `${(1 / ROWS) * 100}%`,
-                    transform: `translate(${x}px, ${y}px)`,
-                    opacity: 0,
-                    willChange: "transform, opacity",
-                  }}
-                />
+                  style={
+                    {
+                      left: `${(c / COLS) * 100}%`,
+                      top: `${(r / ROWS) * 100}%`,
+                      width: `${(1 / COLS) * 100}%`,
+                      height: `${(1 / ROWS) * 100}%`,
+                      "--scatter": `${x}px ${y}px`,
+                    } as CSSProperties
+                  }
+                >
+                  {r === 0 && c === 8 ? <Bloom /> : null}
+                </span>
               );
             })
           )}
         </div>
-        <p
-          className="rise mt-12 font-mono text-faint text-xs italic"
-          style={{ animationDelay: "800ms" }}
+        <h1 className="rise mt-10 font-serif-display text-4xl">
+          {to === "/" ? "page" : "post"} not found
+          <span className="text-rose">.</span>
+        </h1>
+        <nav
+          aria-label="other pages"
+          className="rise mt-4 flex items-center gap-6 font-mono text-muted text-xs"
         >
-          ( no such page. the rose checked. )
-        </p>
-        <ScrambleLink text={to === "/" ? "home" : "writing"} to={to} />
+          <BackLink className="py-3" to={to}>
+            {to === "/" ? "home" : "writing"}
+          </BackLink>
+          {to === "/" ? (
+            <Link className="py-3 hover:text-rose" to="/blog">
+              writing
+            </Link>
+          ) : (
+            <Link className="py-3 hover:text-rose" to="/">
+              home
+            </Link>
+          )}
+          <Link className="py-3 hover:text-rose" to="/status">
+            workshop
+          </Link>
+        </nav>
       </div>
       <TintStrips />
     </main>
