@@ -1,22 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import {
-  type CSSProperties,
-  createContext,
-  type ReactNode,
-  use,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, type ReactNode, use, useEffect, useState } from "react";
 import BackLink from "@/components/back-link";
-import {
-  Gauge,
-  Lamp,
-  minutesAgo,
-  Sparkline,
-  Strip,
-  useTween,
-} from "@/components/fleet";
+import { Gauge, Strip } from "@/components/fleet";
 import {
   type Fleet,
   fmtGb,
@@ -143,245 +129,243 @@ function Live({ children }: { children: (now: number) => ReactNode }) {
   return children(use(Now));
 }
 
-const stagger = (start: number, step: number) => {
-  let n = 0;
-  return () => {
-    const ms = start + n * step;
-    n += 1;
-    return ms;
-  };
-};
-
-const rise = (ms: number) => ({ animationDelay: `${ms}ms` });
-
 function StatusPage() {
   const { fleet: initial, now } = Route.useLoaderData();
   const fleet = useLiveFleet(initial);
   const sum = summarize(fleet);
-  const head = stagger(0, 70);
-  const panels = stagger(320, 100);
-  const rows = stagger(780, 30);
-
+  const [channel, select] = useState(0);
+  const host = fleet.hosts[channel];
+  const services = fleet.services.filter((s) => s.host === host.id);
   return (
     <NowProvider initial={now}>
-      <main className="min-h-dvh paper px-7 py-10 text-ink md:py-14">
-        <div className="tty mx-auto w-full max-w-4xl">
-          <BackLink
-            className="rise text-muted text-xs"
-            style={rise(head())}
-            to="/"
-          >
-            home
-          </BackLink>
-
-          <h1 className="mt-8 font-serif-display text-[clamp(2.4rem,7vw,3.2rem)] leading-none">
-            the{" "}
-            <span
-              className="inline-block"
-              style={{ viewTransitionName: "workshop" }}
-            >
-              workshop
-            </span>
-            <span className="full-stop text-rose">.</span>
-          </h1>
-
-          <p className="lead rise mt-2" style={rise(head())}>
-            {words(sum.hosts)} machines, {words(sum.services)} services,{" "}
-            {sum.answering === sum.services
-              ? "all answering."
-              : sum.answering === 0
-                ? "none answering."
-                : `${words(sum.answering)} answering.`}
-            {sum.off.length > 0 ? (
-              <span className="text-muted">
-                {" "}
-                {sum.off.map((h) => h.id).join(", ")}{" "}
-                {sum.off.length === 1 ? "is" : "are"} off, as usual.
-              </span>
-            ) : null}
-          </p>
-
-          <div className="panels mt-10 grid gap-x-6 gap-y-7 lg:grid-cols-2">
-            {fleet.hosts.map((host, i) => (
-              <Panel
-                delay={panels()}
-                host={host}
-                key={host.id}
-                note={SCALE[i]}
-                services={
-                  fleet.services.filter((s) => s.host === host.id).length
-                }
-              />
-            ))}
-          </div>
-
-          <footer className="rise mt-10 text-faint" style={rise(rows())}>
+      <main className="paper min-h-dvh text-ink px-4 py-12 md:py-14">
+        <div className="bench mx-auto max-w-[850px]">
+          <BackLink to="/">home</BackLink>
+          <header>
+            <h1>
+              the{" "}
+              <span style={{ viewTransitionName: "workshop" }}>workshop</span>
+              <span className="text-rose">.</span>
+            </h1>
             <p>
-              {fleet.measuredAt ? (
-                <>
-                  measured <Live>{(at) => ago(fleet.measuredAt, at)}</Live> ago
-                </>
-              ) : (
-                "nothing measured yet"
-              )}
+              {words(sum.hosts)} machines, <br />
+              {sum.answering} of {sum.services} services answering
             </p>
-          </footer>
+          </header>
+          <section className="scope rise" aria-label="machine monitor">
+            <div className="maker">
+              <i /> <span>cpu monitor &nbsp; / &nbsp; 04 ch</span>
+              <b />
+              <span>
+                {fleet.mock ? (
+                  "demo"
+                ) : fleet.measuredAt ? (
+                  <Live>
+                    {(at) => `measured ${ago(fleet.measuredAt, at)} ago`}
+                  </Live>
+                ) : (
+                  "no data"
+                )}
+              </span>
+              <i />
+            </div>
+            <Screen hosts={fleet.hosts} />
+            <div className="switches">
+              {fleet.hosts.map((h, i) => (
+                <button
+                  type="button"
+                  aria-controls="readout"
+                  aria-pressed={channel === i}
+                  key={h.id}
+                  onClick={() => {
+                    select(i);
+                    sfx("tick", SCALE[i]);
+                  }}
+                >
+                  <span>0{i + 1}</span>
+                  {h.id}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section id="readout" aria-label="machine details">
+            <div className="readout-head">
+              <h2>
+                {host.id} <em>{host.role}</em>
+              </h2>
+              <span>
+                {host.health === "up" ? (
+                  <Live>{(at) => `up ${fmtUptime(host.upSince, at)}`}</Live>
+                ) : (
+                  host.health
+                )}
+              </span>
+            </div>
+            <p>{host.spec}</p>
+            {host.health === "up" ? (
+              <div className="measures">
+                <div>
+                  load average
+                  <strong>
+                    {host.load.map((v) => v.toFixed(2)).join(" ")}
+                  </strong>
+                  <small>1 · 5 · 15 min</small>
+                </div>
+                <Meter
+                  label="memory"
+                  fmt={fmtMb}
+                  used={host.memUsed}
+                  total={host.memTotal}
+                />
+                <Meter
+                  label="disk"
+                  fmt={fmtGb}
+                  used={host.diskUsed}
+                  total={host.diskTotal}
+                />
+              </div>
+            ) : null}
+            <div className="beat">
+              heartbeat <Strip cells={host.beats.slice(-30)} delay={0} />
+              <span>
+                {host.lastSeen ? (
+                  <Live>{(at) => `seen ${ago(host.lastSeen, at)} ago`}</Live>
+                ) : (
+                  "never seen"
+                )}
+              </span>
+            </div>
+            {services.length ? (
+              <details key={host.id}>
+                <summary>
+                  {services.length}{" "}
+                  {services.length === 1 ? "service" : "services"} ·{" "}
+                  {host.containers} containers
+                </summary>
+                {services.map((s) => (
+                  <div className="service" key={s.id}>
+                    <span>{s.id}</span>
+                    <span>{s.blurb}</span>
+                    <span className={s.health === "down" ? "text-rose" : ""}>
+                      {s.health}
+                    </span>
+                  </div>
+                ))}
+              </details>
+            ) : (
+              <p className="mt-5">services private</p>
+            )}
+          </section>
         </div>
       </main>
     </NowProvider>
   );
 }
 
-function Panel({
-  delay,
-  host,
-  note,
-  services,
+function Meter({
+  label,
+  used,
+  total,
+  fmt,
 }: {
-  delay: number;
-  host: Host;
-  note: number;
-  services: number;
+  label: string;
+  used: number;
+  total: number;
+  fmt: (n: number) => string;
 }) {
-  const off = host.health === "off";
-  const quiet = off || host.health === "down";
-  const [os, ...spec] = host.spec.split(" · ");
-
   return (
-    <article
-      className="panel rise"
-      data-health={host.health}
-      onPointerEnter={(e) => {
-        if (e.pointerType !== "touch") sfx("tick", note);
-      }}
-      style={{ ...rise(delay), "--label": host.id.length } as CSSProperties}
-    >
-      <h2 className="panel-title">
-        <Lamp health={host.health} />
-        {host.id}
-      </h2>
-      <p className="panel-role">{host.role}</p>
-      <p className="mt-0.5 text-[11px] text-faint">
-        {spec.length > 0 ? (
-          <>
-            <span className="max-sm:hidden">{os} · </span>
-            {spec.join(" · ")}
-          </>
-        ) : (
-          os
-        )}
-      </p>
-
-      <div className="vitals mt-5">
-        <Vital
-          label="cpu"
-          num={host.cpu}
-          quiet={quiet}
-          render={(v) => [String(Math.round(v)), "%"]}
-          sub={
-            quiet ? "—" : `load ${host.load.map((l) => l.toFixed(2)).join(" ")}`
-          }
-        >
-          <Sparkline
-            className={quiet ? "text-faint" : "text-rose"}
-            data={host.cpuSpark}
-            delay={delay + 200}
-            max={100}
-            scrub={quiet ? undefined : (v, ago) => `${v}% · ${minutesAgo(ago)}`}
-          />
-        </Vital>
-        <Vital
-          label="memory"
-          num={host.memUsed}
-          quiet={quiet}
-          render={(v) => [fmtMb(v), `${pct(v, host.memTotal)}%`]}
-          sub={`of ${fmtMb(host.memTotal)}`}
-        >
-          <Gauge total={host.memTotal} used={host.memUsed} />
-        </Vital>
-        <Vital
-          label="disk"
-          num={host.diskUsed}
-          quiet={quiet}
-          render={(v) => [fmtGb(v), `${pct(v, host.diskTotal)}%`]}
-          sub={`of ${fmtGb(host.diskTotal)}`}
-        >
-          <Gauge total={host.diskTotal} used={host.diskUsed} />
-        </Vital>
-      </div>
-
-      <p className="panel-beat mt-4">
-        <span className="k">heartbeat</span>
-        <Strip cells={host.beats.slice(-30)} delay={delay + 300} />
-        <span className="v">
-          {quiet ? (
-            host.health
-          ) : (
-            <Live>{(now) => `up ${fmtUptime(host.upSince, now)}`}</Live>
-          )}
-        </span>
-      </p>
-
-      <p className="panel-foot text-[11px]">
-        <span className="max-sm:hidden">
-          {services === 0
-            ? "services private"
-            : `${words(services)} ${services === 1 ? "service" : "services"}`}
-          {" · "}
-        </span>
-        {host.containers > 0
-          ? `${host.containers} ${host.containers === 1 ? "container" : "containers"} · `
-          : ""}
-        <Live>
-          {(now) => (
-            <span
-              className={
-                !quiet && now - host.lastSeen <= 150_000
-                  ? "text-rose"
-                  : undefined
-              }
-            >
-              {host.lastSeen
-                ? `${off ? "last seen" : "seen"} ${ago(host.lastSeen, now)} ago`
-                : "never seen"}
-            </span>
-          )}
-        </Live>
-      </p>
-    </article>
+    <div>
+      {label} · {pct(used, total)}%
+      <strong>
+        {fmt(used)} / {fmt(total)}
+      </strong>
+      <Gauge total={total} used={used} />
+    </div>
   );
 }
 
-function Vital({
-  children,
-  label,
-  num,
-  quiet,
-  render,
-  sub,
-}: {
-  children: ReactNode;
-  label: string;
-  num: number;
-  quiet: boolean;
-  render: (v: number) => [string, string];
-  sub: string;
-}) {
-  const { value: v, moving } = useTween(num);
-  const [value, unit] = render(v);
+function Screen({ hosts }: { hosts: Host[] }) {
+  const [back, setBack] = useState(0);
+  const n = hosts[0].cpuSpark.length - 1;
+  const position = (n - back) / n;
+  const label = back === 0 ? "latest" : `${back} back`;
+  const value = (host: Host) =>
+    host.health === "up" ? `${host.cpuSpark.at(-1 - back)}%` : host.health;
   return (
-    <div className="vital">
-      <p className="vital-label">{label}</p>
-      {quiet ? (
-        <p className="vital-value">—</p>
-      ) : (
-        <p className="vital-value" data-moving={moving ? "" : undefined}>
-          {value}
-          <small>{unit}</small>
-        </p>
-      )}
-      <div className="vital-bar">{children}</div>
-      <p className="vital-sub">{sub}</p>
+    <div className="glass">
+      <div className="scope-key">
+        <span>channel</span>
+        <span>{n + 1} samples · drag to inspect</span>
+        <button
+          type="button"
+          onClick={() => setBack(0)}
+          aria-label="return to latest sample"
+        >
+          {back ? "reset" : "latest"}
+        </button>
+      </div>
+      <div className="traces">
+        {hosts.map((host, i) => {
+          const data = host.cpuSpark;
+          const peak = Math.max(10, ...data);
+          const y = (v: number) => 92 - (82 * v) / peak;
+          return (
+            <div className="trace" key={host.id}>
+              <div>
+                <span>0{i + 1}</span> {host.id}
+                <small>
+                  {host.health === "up" ? `0–${peak}%` : host.health}
+                </small>
+              </div>
+              <div className="plot">
+                {host.health === "up" ? (
+                  <>
+                    <svg
+                      viewBox="0 0 600 100"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <polyline
+                        points={data
+                          .map((v, j) => `${(600 * j) / n},${y(v)}`)
+                          .join(" ")}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </svg>
+                    <i
+                      style={{
+                        left: `${100 * position}%`,
+                        top: `${y(data[n - back])}%`,
+                      }}
+                    />
+                  </>
+                ) : null}
+              </div>
+              <strong>{value(host)}</strong>
+            </div>
+          );
+        })}
+        <div className="scan">
+          <span style={{ left: `${100 * position}%` }} />
+          <input
+            aria-label="cpu sample"
+            aria-valuetext={`${label}, ${hosts.map((h) => `${h.id} ${value(h)}`).join(", ")}`}
+            type="range"
+            min={0}
+            max={n}
+            value={n - back}
+            onChange={(e) => setBack(n - e.currentTarget.valueAsNumber)}
+          />
+        </div>
+      </div>
+      <div className="scope-key">
+        <span>cpu %</span>
+        <span className="ruler" />
+        <span>{label}</span>
+      </div>
     </div>
   );
 }
