@@ -135,7 +135,7 @@ export const TheSentence = memo(function TheSentence({
         peek: ReactNode;
         tail?: string;
         text: ReactNode;
-        to?: "/blog" | "/status";
+        to?: "/blog" | "/status" | "/work";
         tone?: "name";
       }
   )[] = [
@@ -157,7 +157,7 @@ export const TheSentence = memo(function TheSentence({
     " i ",
     {
       key: "builds",
-      href: LINKS.github,
+      to: "/work",
       text: "build things",
       tail: ",",
       peek: <ProjectsPeek />,
@@ -341,7 +341,7 @@ function Peek({
   href?: string;
   onHover: (word: SentenceWord | null) => void;
   peek: ReactNode;
-  to?: "/blog" | "/status";
+  to?: "/blog" | "/status" | "/work";
   tone?: "link" | "name";
 }) {
   const [armed, setArmed] = useState(false);
