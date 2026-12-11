@@ -2,7 +2,6 @@ import {
   type FormEvent,
   type InputEvent as ReactInputEvent,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
   useEffect,
   useRef,
   useState,
@@ -24,12 +23,10 @@ const ERRORS: Partial<Record<SignState, string>> = {
   failed: "( that didn't take. try again? )",
 };
 
-const PARENS_RE = /^\(\s*|\s*\)$/g;
-
 const EMPTY_DRAFT = { message: "", name: "" };
 type Draft = typeof EMPTY_DRAFT;
 
-export default function Guestbook({ caption }: { caption: string }) {
+export default function Guestbook() {
   const stats = useSiteStats();
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
@@ -88,16 +85,8 @@ export default function Guestbook({ caption }: { caption: string }) {
     return () => clearTimeout(timer);
   }, [fresh]);
 
-  // Same shape as the loaded line so React patches it in place when stats land.
   if (!stats) {
-    return (
-      <span className="guestbook" data-loading="">
-        <button className="guestbook-line" type="button">
-          <span className="sr-only">guestbook: </span>
-          <Caption caption={caption} />
-        </button>
-      </span>
-    );
+    return null;
   }
 
   const latest = recent[index % Math.max(1, recent.length)];
@@ -136,7 +125,7 @@ export default function Guestbook({ caption }: { caption: string }) {
       ref={rootRef}
     >
       <button
-        aria-expanded={open}
+        aria-expanded={open || hover}
         className="guestbook-line"
         onClick={() => {
           sfx(open ? "pause" : "pop");
@@ -145,22 +134,33 @@ export default function Guestbook({ caption }: { caption: string }) {
         ref={lineRef}
         type="button"
       >
-        <span className="sr-only">guestbook: </span>
-        <Caption caption={caption}>
-          <span className="gb-corner">
-            {Math.max(1, stats.online)} here
-            {latest ? (
-              <>
-                <span aria-hidden="true" className="text-faint">
-                  {" · "}
-                </span>
-                <span className="swap-in" key={`${latest.place}-${latest.ago}`}>
-                  last from {latest.place}, {latest.ago}
-                </span>
-              </>
-            ) : null}
-          </span>
-        </Caption>
+        <svg
+          aria-hidden="true"
+          width="17"
+          height="16"
+          viewBox="0 0 18 16"
+          fill="none"
+          stroke="currentColor"
+          strokeLinejoin="round"
+        >
+          <path d="M9 4Q6 2 1 3v10q5-1 8 1 3-2 8-1V3q-5-1-8 1v10" />
+          <path className="gb-leaf" d="M9 4q1-2 5-3v10q-4 1-5 3Z" />
+        </svg>
+        <span className="gb-title">guestbook</span>
+        <span className="gb-corner">
+          <span className="guest-dot" />
+          {Math.max(1, stats.online)} here
+          {latest ? (
+            <>
+              <span aria-hidden="true" className="text-faint">
+                {" · "}
+              </span>
+              <span className="swap-in" key={`${latest.place}-${latest.ago}`}>
+                last from {latest.place}, {latest.ago}
+              </span>
+            </>
+          ) : null}
+        </span>
       </button>
 
       <span
@@ -271,33 +271,6 @@ export default function Guestbook({ caption }: { caption: string }) {
         </span>
       </span>
     </span>
-  );
-}
-
-// "( • corner-or-caption )": desktop shows the corner, mobile the caption.
-function Caption({
-  caption,
-  children,
-}: {
-  caption: string;
-  children?: ReactNode;
-}) {
-  return (
-    <>
-      <span aria-hidden="true" className="paren">
-        (
-      </span>{" "}
-      <span className="guest-dot" />
-      {children}
-      <span className="gb-caption">
-        <span className="swap-in" key={caption}>
-          {caption.replaceAll(PARENS_RE, "")}
-        </span>
-      </span>{" "}
-      <span aria-hidden="true" className="paren">
-        )
-      </span>
-    </>
   );
 }
 

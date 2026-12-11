@@ -13,30 +13,42 @@
 
 .guestbook-line {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   color: inherit;
   cursor: pointer;
   transition: color 150ms;
 }
 
-.guestbook[data-loading] .guestbook-line {
-  cursor: default;
+.guestbook-line svg {
+  color: var(--rose);
 }
 
 .guestbook[data-open] .guestbook-line {
   color: var(--rose);
 }
 
-.guestbook .paren {
-  display: inline-block;
-  transition: transform 260ms var(--ease-strong);
+.gb-leaf {
+  fill: var(--background);
+  transform-origin: center;
+  transition: transform 340ms var(--ease-strong);
 }
 
-.guestbook[data-open] .paren:first-child {
-  transform: translateX(-3px);
+.guestbook[data-open] .gb-leaf {
+  transform: scaleX(-1);
 }
 
-.guestbook[data-open] .paren:last-child {
-  transform: translateX(3px);
+.gb-title {
+  font-size: 11px;
+  font-style: normal;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--rose) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+.gb-corner {
+  margin-left: 0.35rem;
 }
 
 .guest-dot {
@@ -91,17 +103,6 @@
 .guestbook[data-open] .peek-card > * {
   opacity: 1;
   translate: 0 0;
-}
-
-@media (min-width: 768px) {
-  .guestbook[data-loading] {
-    display: none;
-  }
-
-  /* Only on the first visit: the rose column is .rise then. */
-  .rise .guestbook {
-    animation: rise-in 600ms var(--ease-strong) 900ms backwards;
-  }
 }
 
 .guestbook-card {
@@ -507,28 +508,21 @@
   font-style: italic;
 }
 
-.gb-caption,
 .gb-scrim {
   display: none;
 }
 
 @media (max-width: 767px) {
   .guestbook {
-    position: relative;
-    inset: auto;
-    display: block;
-    height: 1rem;
-    margin-top: 0.625rem;
+    position: absolute;
+    top: max(1.1rem, env(safe-area-inset-top));
+    bottom: auto;
     letter-spacing: 0;
     text-align: center;
   }
 
   .gb-corner {
     display: none;
-  }
-
-  .gb-caption {
-    display: inline;
   }
 
   .guestbook-peek {
