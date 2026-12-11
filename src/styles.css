@@ -2,6 +2,13 @@
 @import "./fonts.css";
 @import "./fleet.css";
 
+@font-face {
+  font-family: Anton;
+  src: url("@fontsource/anton/files/anton-latin-400-normal.woff2")
+    format("woff2");
+  font-display: swap;
+}
+
 @theme inline {
   --font-mono:
     "Geist Mono Variable", "Geist Mono Fallback", "Courier New", monospace;
@@ -24,12 +31,14 @@
 
 :root {
   color-scheme: light;
-  --background: light-dark(#faf8f2, #131315);
-  --card: light-dark(#ffffff, #1c1c1f);
-  --ink: light-dark(#17140f, #e8e6e3);
-  --rose: light-dark(#b3123a, #e94b70);
-  --muted: light-dark(#605849, #a09c94);
-  --faint: light-dark(#726a5a, #8a8780);
+  --background: light-dark(#f6f1dc, #191912);
+  --card: light-dark(#fffbeb, #27261f);
+  --ink: light-dark(#171610, #f6f1dc);
+  --rose: light-dark(#bb290c, #ff7553);
+  --muted: light-dark(#514f40, #c8c2b3);
+  --faint: light-dark(#696350, #aaa798);
+  --press: light-dark(#ff5429, #ff633c);
+  --type: Anton, Impact, sans-serif;
   --heat-0: light-dark(#efe9dc, #232326);
   --heat-1: light-dark(#f0c3cd, #52273a);
   --heat-2: light-dark(#e5798f, #96304f);
@@ -352,6 +361,27 @@ html[data-vt="theme"]::view-transition-new(root) {
   animation-delay: inherit;
 }
 
+.press-title {
+  font: clamp(2.9rem, 14.5vw, 9rem)/1.15 var(--type);
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+.press-title .full-stop {
+  color: var(--press);
+}
+.press-title::before {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.8rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    var(--ink) 0 5%,
+    var(--press) 6% 31%,
+    var(--ink) 32%
+  );
+}
 .back-link {
   display: inline-flex;
   align-items: center;

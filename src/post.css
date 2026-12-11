@@ -7,13 +7,19 @@
   padding-bottom: 2rem;
 }
 
+.post-header h1 {
+  font: clamp(2.3rem, 6vw, 4.5rem)/1.08 var(--type);
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+}
+
 .post-header::after {
   content: "";
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  height: 1px;
-  background: color-mix(in oklab, var(--ink) 10%, transparent);
+  height: 2px;
+  background: var(--ink);
   transform-origin: left;
   animation: draw-rule 900ms var(--ease-strong) 260ms backwards;
 }

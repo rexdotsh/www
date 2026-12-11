@@ -14,32 +14,14 @@
 }
 
 .panel {
-  position: relative;
-  border-radius: 3px;
-  padding: 1.1rem 1.1rem 0.9rem;
-  background: color-mix(in oklab, var(--card) 55%, transparent);
-}
-
-/* The border has a gap cut where the title sits, like a legend: lamp, gap,
-   --label monospace chars and the title's padding. */
-.panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent);
-  border-radius: inherit;
-  pointer-events: none;
-  transition: border-color 220ms var(--ease-strong);
-  mask:
-    linear-gradient(#000 0 0) 0.8rem 0 / calc(var(--label) * 1ch + 1.9ch + 7px)
-      1px no-repeat,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
+  padding: 1rem 0;
+  border-top: 2px solid var(--ink);
+  transition: border-color 200ms;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .panel:hover::before {
-    border-color: color-mix(in oklab, var(--rose) 45%, transparent);
+  .panel:hover {
+    border-color: var(--press);
   }
 
   .panel:hover .lamp[data-health="up"]::after {
@@ -64,13 +46,9 @@
 }
 
 .panel-title {
-  position: absolute;
-  top: 0;
-  left: 0.8rem;
-  transform: translateY(-50%);
-  padding: 0 0.6ch;
+  font: 2rem/1.2 var(--type);
+  text-transform: uppercase;
   color: var(--ink);
-  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 0.7ch;
@@ -82,11 +60,7 @@
 }
 
 .panel[data-health="off"] {
-  background: transparent;
-}
-
-.panel[data-health="off"]::before {
-  border-style: dashed;
+  border-top-style: dashed;
 }
 
 .panel-role {
