@@ -712,10 +712,6 @@ img.post-media {
   color: var(--rose);
 }
 
-.post-list > li + li {
-  border-top: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
-}
-
 .petal-stage {
   position: relative;
   display: block;
