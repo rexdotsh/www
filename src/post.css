@@ -191,8 +191,8 @@
     box-shadow 320ms var(--ease-strong);
 }
 
-.code-shell:hover .code-card,
-.code-card:focus-visible {
+.code-shell:hover > .code-card,
+.code-shell > .code-card:focus-visible {
   border-color: color-mix(in oklab, var(--ink) 16%, transparent);
   box-shadow: 0 18px 40px -20px rgba(23, 20, 15, 0.38);
 }
@@ -212,55 +212,170 @@
 
 .code-tools {
   position: absolute;
-  top: 0.6rem;
-  right: 0.65rem;
+  top: 0;
+  inset-inline: 1rem;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 1rem;
   font-family: var(--font-mono);
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
+  font-size: 11px;
+  height: 42px;
+  justify-content: flex-end;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
   z-index: 1;
 }
 
-.code-copy,
+@media screen {
+  .code-shell > .code-card {
+    padding-top: 56px;
+  }
+}
 .code-lang {
-  background: color-mix(in oklab, var(--card) 92%, transparent);
-  border-radius: 6px;
-  padding: 3px 7px;
+  margin-right: auto;
   color: var(--faint);
+  letter-spacing: 0.1em;
 }
-
-.code-copy {
+.code-shell button {
+  color: var(--muted);
   cursor: pointer;
-  opacity: 0;
-  translate: 4px 0;
-  transition:
-    opacity 180ms var(--ease-strong),
-    translate 220ms var(--ease-strong),
-    color 150ms;
+  min-height: 38px;
 }
-
-.code-shell:hover .code-copy,
-.code-copy:focus-visible {
-  opacity: 1;
-  translate: 0 0;
-}
-
-.code-copy:hover {
+.code-shell button:hover,
+.code-shell .enlarge,
+.loupe i,
+.loupe [aria-pressed="true"] {
   color: var(--rose);
 }
-
-.code-lang {
-  opacity: 0.8;
-  pointer-events: none;
+.code-shell button:hover,
+.loupe [aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-
-@media (hover: none) {
-  .code-copy {
-    opacity: 0.75;
-    translate: 0 0;
+.code-shell button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.loupe {
+  --rule: color-mix(in srgb, var(--ink) 17%, transparent);
+  width: min(880px, 94vw);
+  max-height: 91dvh;
+  margin: auto;
+  color: var(--ink);
+  border-radius: 4px;
+  box-shadow: 0 16px 90px #140a0944;
+  border: 1px solid var(--rule);
+  font: 12px var(--font-mono);
+}
+.loupe[open] {
+  display: flex;
+  flex-direction: column;
+  animation: rise-in 0.3s var(--ease-strong);
+}
+.loupe::backdrop {
+  background: #18121677;
+  backdrop-filter: blur(6px);
+}
+html:has(.loupe[open]) {
+  overflow: hidden;
+}
+.loupe header,
+.loupe footer {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 6px clamp(16px, 3vw, 32px);
+}
+.loupe header {
+  padding-block: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.loupe header span {
+  font: clamp(28px, 4vw, 44px)/1.2 var(--font-serif-display);
+  overflow-wrap: anywhere;
+}
+.loupe footer {
+  border-top: 1px solid var(--rule);
+  color: var(--faint);
+}
+.loupe :is(header, footer) > span {
+  margin-right: auto;
+}
+.loupe button {
+  min-width: 32px;
+}
+.loupe button[aria-label] {
+  font: 24px var(--font-serif-display);
+}
+.listing {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.listing .code-card {
+  font-size: inherit;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 18px 0;
+  outline-offset: -2px;
+  line-height: 1.58;
+  white-space: normal;
+  counter-reset: row;
+}
+.listing .line {
+  display: block;
+  position: relative;
+  min-height: 1lh;
+  width: max-content;
+  min-width: 100%;
+  padding: 0 1em 0 5em;
+  white-space: pre;
+  counter-increment: row;
+}
+.listing[data-wrap="true"] .line {
+  width: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.listing .line::before {
+  content: counter(row, decimal-leading-zero);
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4em;
+  padding-right: 1em;
+  text-align: right;
+  color: var(--faint);
+  border-right: 1px solid color-mix(in srgb, var(--rose) 30%, transparent);
+  user-select: none;
+  font-size: 0.85em;
+  line-height: 1.86;
+}
+.listing .line:hover {
+  background: color-mix(in srgb, var(--rose) 7%, transparent);
+}
+@media (max-width: 580px) {
+  .loupe {
+    width: 100vw;
+    max-width: none;
+    max-height: 100dvh;
+    border: 0;
+  }
+  .loupe footer {
+    gap: 0.5rem;
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .listing .line {
+    padding-left: 3.4em;
+  }
+  .listing .line::before {
+    width: 3em;
+    padding-right: 0.6em;
+  }
+}
+@media print {
+  .code-tools,
+  .loupe[open] {
+    display: none;
   }
 }
 
