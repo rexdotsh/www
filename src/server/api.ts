@@ -8,6 +8,7 @@ export const PAGES = [
   "/",
   "/blog",
   "/status",
+  "/work",
   ...PUBLISHED_META.map((post) => `/blog/${post.slug}`),
 ];
 

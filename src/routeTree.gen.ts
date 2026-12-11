@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StatusRouteImport } from './routes/status'
+import { Route as WorkRouteImport } from './routes/work'
 import { Route as ApiBeaconRouteImport } from './routes/api/beacon'
 import { Route as ApiEmbedDotjsonRouteImport } from './routes/api/embed[.]json'
 import { Route as ApiGuestbookRouteImport } from './routes/api/guestbook'
@@ -46,6 +47,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const StatusRoute = StatusRouteImport.update({
   id: '/status',
   path: '/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkRoute = WorkRouteImport.update({
+  id: '/work',
+  path: '/work',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBeaconRoute = ApiBeaconRouteImport.update({
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/status': typeof StatusRoute
+  '/work': typeof WorkRoute
   '/api/beacon': typeof ApiBeaconRoute
   '/api/embed.json': typeof ApiEmbedDotjsonRoute
   '/api/guestbook': typeof ApiGuestbookRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/status': typeof StatusRoute
+  '/work': typeof WorkRoute
   '/api/beacon': typeof ApiBeaconRoute
   '/api/embed.json': typeof ApiEmbedDotjsonRoute
   '/api/guestbook': typeof ApiGuestbookRoute
@@ -165,6 +173,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/status': typeof StatusRoute
+  '/work': typeof WorkRoute
   '/api/beacon': typeof ApiBeaconRoute
   '/api/embed.json': typeof ApiEmbedDotjsonRoute
   '/api/guestbook': typeof ApiGuestbookRoute
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/status'
+    | '/work'
     | '/api/beacon'
     | '/api/embed.json'
     | '/api/guestbook'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/status'
+    | '/work'
     | '/api/beacon'
     | '/api/embed.json'
     | '/api/guestbook'
@@ -227,6 +238,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/status'
+    | '/work'
     | '/api/beacon'
     | '/api/embed.json'
     | '/api/guestbook'
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StatusRoute: typeof StatusRoute
+  WorkRoute: typeof WorkRoute
   ApiBeaconRoute: typeof ApiBeaconRoute
   ApiEmbedDotjsonRoute: typeof ApiEmbedDotjsonRoute
   ApiGuestbookRoute: typeof ApiGuestbookRoute
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       path: '/status'
       fullPath: '/status'
       preLoaderRoute: typeof StatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/work': {
+      id: '/work'
+      path: '/work'
+      fullPath: '/work'
+      preLoaderRoute: typeof WorkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/beacon': {
@@ -400,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StatusRoute: StatusRoute,
+  WorkRoute: WorkRoute,
   ApiBeaconRoute: ApiBeaconRoute,
   ApiEmbedDotjsonRoute: ApiEmbedDotjsonRoute,
   ApiGuestbookRoute: ApiGuestbookRoute,

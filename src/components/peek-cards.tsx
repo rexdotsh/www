@@ -186,6 +186,12 @@ export function ProjectsPeek() {
   const graph = useContributions();
   return (
     <PeekCard label="lately">
+      <Link
+        className="mb-3 block border-b border-ink/10 pb-2 text-rose text-xs hover:underline"
+        to="/work"
+      >
+        selected work →
+      </Link>
       {PROJECTS.map((project, index) => (
         <a
           className={`group block ${index > 0 ? "mt-2.5" : ""}`}

@@ -1,0 +1,74 @@
+.register a {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  padding-block: 0.65rem;
+  font: clamp(1.4rem, 3vw, 2rem) var(--font-serif-display);
+  color: var(--muted);
+  transition: color 180ms;
+}
+.register a:is(:hover, [aria-current]) {
+  color: var(--rose);
+}
+.register a[aria-current] {
+  box-shadow: 0 1px var(--rose);
+}
+.register span {
+  font: 10px var(--font-mono);
+}
+.plate {
+  width: min(100%, 16rem);
+  margin: auto;
+}
+.plate svg {
+  width: 100%;
+  overflow: visible;
+}
+.plate label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  font-size: 11px;
+  color: var(--muted);
+}
+.plate label span {
+  width: 3ch;
+  text-align: right;
+}
+.plate input {
+  appearance: none;
+  height: 36px;
+  width: 50%;
+  cursor: ew-resize;
+  background:
+    linear-gradient(currentColor, currentColor) center/100% 1px no-repeat,
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 10%)
+      center/100% 6px no-repeat;
+  accent-color: var(--rose);
+}
+.plate input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--rose);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.print {
+  animation: ink-in 600ms var(--ease-strong);
+}
+@keyframes ink-in {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg);
+  }
+}
+@media (min-width: 48rem) {
+  .plate {
+    width: 100%;
+  }
+  .plate label {
+    margin-top: 1rem;
+  }
+}
