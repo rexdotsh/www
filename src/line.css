@@ -1,0 +1,113 @@
+.rail {
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  font-family: var(--font-serif-display);
+  font-size: clamp(19px, 2.2vw, 34px);
+  width: min(94%, 1140px);
+  margin: auto;
+}
+.rail a {
+  position: relative;
+  text-align: center;
+  line-height: 1.1;
+  transition: color 0.2s;
+  padding-bottom: 0.4rem;
+}
+.rail a::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  top: 30px;
+  background: var(--muted);
+}
+.rail a:first-child::before {
+  left: 50%;
+}
+.rail a:last-child::before {
+  right: 50%;
+}
+.rail a span {
+  display: block;
+  font: 10px/1.5 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 30px;
+}
+.rail a span::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 30px;
+  translate: -50% -50%;
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--background);
+  transition: transform 0.2s;
+}
+.rail a:is([aria-current], :hover, :focus-visible),
+.rail a:is([aria-current], :hover, :focus-visible) span {
+  color: var(--rose);
+}
+.rail a:is([aria-current], :hover, :focus-visible) span::before {
+  background: currentColor;
+  transform: scale(1.4);
+  outline: 2px solid var(--background);
+}
+.rail a[aria-current] span::before {
+  box-shadow: 0 0 0 3px currentColor;
+}
+.trail {
+  background: var(--background);
+  position: relative;
+  padding-top: 48px;
+}
+.hills {
+  background: url(/day.webp) center bottom/100% 100% no-repeat;
+}
+[data-theme="dark"] .hills {
+  background-image: url(/night.webp);
+}
+.trail .hills {
+  height: clamp(100px, 14vw, 180px);
+  background-size: 100% 100%;
+}
+.trail .rail {
+  padding-top: 18px;
+  font-size: 22px;
+  max-width: 820px;
+}
+.trail + main {
+  padding-top: 2rem;
+}
+.trail + main h1 {
+  font-size: clamp(2.8rem, 6vw, 4.5rem);
+  letter-spacing: -0.025em;
+}
+@media (max-width: 640px) {
+  .rail,
+  .trail .rail {
+    font-size: clamp(15px, 4.6vw, 22px);
+    width: 100%;
+    padding-inline: 4px;
+  }
+  .rail a span {
+    font-size: 9px;
+  }
+  .rail a span::before {
+    width: 8px;
+    height: 8px;
+  }
+  .trail .hills {
+    background-size: 180% 100%;
+  }
+}
+@media print {
+  .trail {
+    display: none;
+  }
+}

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import CornerNotes, { FIRST_PAINT_SCRIPT } from "@/components/corner-notes";
+import { Trail } from "@/components/line";
 import NotFoundPage from "@/components/not-found";
 import { getIdentity, LINKS } from "@/lib/content";
 import { baseUrlOf, pageMeta, preloadFont, RSS_LINK } from "@/lib/head";
@@ -137,6 +138,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       <body className="antialiased">
         <CornerNotes />
         <Beacon />
+        <Trail />
         {children}
         <Scripts />
       </body>
