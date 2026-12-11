@@ -560,6 +560,89 @@ img.post-media {
   background: var(--card);
 }
 
+.running-head {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3rem;
+  padding: 0 1.75rem;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  font: 11px var(--font-mono);
+  color: var(--muted);
+  border-bottom: 1px solid color-mix(in oklab, var(--ink) 12%, transparent);
+  animation: enter-head 200ms var(--ease-strong);
+}
+
+@keyframes enter-head {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@media print, (min-width: 1200px), (horizontal-viewport-segments: 2) {
+  .running-head {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .running-head {
+    padding-right: 14rem;
+  }
+}
+
+@media (max-width: 1199px) {
+  .prose-post :is(h2, h3, h4),
+  .prose-post :focus {
+    scroll-margin-top: 4rem;
+  }
+}
+
+.running-head button,
+.toc-sheet button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 44px;
+  gap: 0.85rem;
+  color: var(--rose);
+  cursor: pointer;
+}
+
+.running-head svg {
+  flex: none;
+}
+
+.toc-sheet {
+  width: min(26rem, 100vw - 2rem);
+  max-height: 80dvh;
+  margin: auto;
+  padding: 0.5rem 1.5rem 1.5rem;
+  color: var(--ink);
+  overscroll-behavior: contain;
+  border-radius: 12px;
+}
+
+.toc-sheet[open] {
+  animation: rise-in 220ms var(--ease-strong);
+}
+.toc-sheet::backdrop {
+  background: rgb(15 10 8 / 0.46);
+}
+html:has(.toc-sheet[open]) {
+  overflow: hidden;
+}
+.toc-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font: 11px var(--font-mono);
+}
+
 .toc-column {
   display: none;
   position: absolute;
@@ -594,25 +677,13 @@ img.post-media {
   position: sticky;
   top: 6rem;
   animation-delay: 350ms;
-  --toc-on: 0;
-  --toc-y: 0px;
-  --toc-h: 0px;
+  max-height: calc(100dvh - 7rem);
+  overflow-y: auto;
+  padding: 5px;
 }
 
-.toc::after {
-  content: "";
-  position: absolute;
-  left: -0.5px;
-  top: var(--toc-y);
-  height: var(--toc-h);
-  width: 2px;
-  border-radius: 1px;
-  background: var(--rose);
-  opacity: var(--toc-on);
-  transition:
-    top 320ms var(--ease-strong),
-    height 320ms var(--ease-strong),
-    opacity 200ms var(--ease-strong);
+:is(.toc, .toc-sheet) nav {
+  counter-reset: section;
 }
 
 .toc-back-slot {
@@ -635,7 +706,7 @@ img.post-media {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--muted);
-  margin-left: 1rem;
+  margin: 5px;
   margin-bottom: 1.75rem;
   opacity: 0;
   translate: 0 -6px;
@@ -657,18 +728,15 @@ img.post-media {
   text-transform: uppercase;
   letter-spacing: 0.25em;
   color: var(--faint);
-  padding-left: 1rem;
+  display: block;
   margin-bottom: 0.6rem;
 }
 
 .toc-item {
   display: block;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.5;
+  font: 11px/1.5 var(--font-mono);
   color: var(--faint);
-  padding: 0.22rem 0 0.22rem 1rem;
-  border-left: 1px solid color-mix(in oklab, var(--ink) 10%, transparent);
+  padding: 0.32rem 0;
   text-decoration: none;
   transition:
     color 150ms,
@@ -676,15 +744,29 @@ img.post-media {
 }
 
 .toc-depth-2 {
-  color: var(--muted);
+  display: flex;
+  align-items: baseline;
+  font: 1.35rem/1.2 var(--font-serif-display);
+  color: var(--ink);
+  padding-block: 0.55rem;
+  border-top: 1px solid color-mix(in oklab, var(--ink) 15%, transparent);
+  counter-increment: section;
+}
+
+.toc-depth-2::before {
+  content: counter(section, decimal-leading-zero) / "";
+  font: 10px var(--font-mono);
+  width: 2rem;
+  color: var(--faint);
+  flex: none;
 }
 
 .toc-depth-3 {
-  padding-left: 1.9rem;
+  padding-left: 2rem;
 }
 
 .toc-depth-4 {
-  padding-left: 2.8rem;
+  padding-left: 3rem;
 }
 
 .toc-children {
@@ -694,6 +776,7 @@ img.post-media {
 }
 
 .toc-children[data-open],
+.toc-sheet .toc-children,
 .toc-children:focus-within {
   grid-template-rows: 1fr;
 }
@@ -704,12 +787,15 @@ img.post-media {
   overflow: hidden;
 }
 
-.toc-item:hover {
-  color: var(--ink);
+.toc-sheet .toc-item:not(.toc-depth-2) {
+  font-size: 12px;
+  padding-block: 0.6rem;
 }
 
-.toc-active {
+.toc-item:is(:hover, [aria-current]),
+.toc-item[aria-current]::before {
   color: var(--rose);
+  border-color: currentColor;
 }
 
 .post-list > li + li {

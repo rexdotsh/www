@@ -139,7 +139,7 @@ function Toc({
   backRef: RefObject<HTMLAnchorElement | null>;
   entries: TocEntry[];
 }) {
-  const navRef = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDialogElement>(null);
   const [active, setActive] = useState<string | null>(null);
   const [showBack, setShowBack] = useState(false);
   const rows = useMemo(() => groupChildren(entries), [entries]);
@@ -191,86 +191,101 @@ function Toc({
     };
   }, [entries]);
 
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) {
-      return;
-    }
-    const place = () => {
-      const current = active
-        ? nav.querySelector<HTMLElement>(`[href="#${active}"]`)
-        : null;
-      if (!current) {
-        nav.style.setProperty("--toc-on", "0");
-        return;
-      }
-      nav.style.setProperty("--toc-on", "1");
-      nav.style.setProperty("--toc-y", `${current.offsetTop}px`);
-      nav.style.setProperty("--toc-h", `${current.offsetHeight}px`);
-    };
-    const onSettle = (event: TransitionEvent) => {
-      if (event.propertyName === "grid-template-rows") {
-        place();
-      }
-    };
-    place();
-    nav.addEventListener("transitionend", onSettle);
-    return () => nav.removeEventListener("transitionend", onSettle);
-  }, [active]);
-
   const link = (entry: TocEntry) => (
     <a
-      className={`toc-item toc-depth-${entry.depth}${
-        active === entry.id ? " toc-active" : ""
-      }`}
+      aria-current={active === entry.id ? "location" : undefined}
+      className={`toc-item toc-depth-${entry.depth}`}
       href={`#${entry.id}`}
       key={entry.id}
-      onClick={() =>
-        sfx("tick", SCALE.at(-1 - (entries.indexOf(entry) % SCALE.length)))
-      }
+      onClick={() => {
+        sheet.current?.close();
+        sfx("tick", SCALE.at(-1 - (entries.indexOf(entry) % SCALE.length)));
+      }}
     >
       {entry.text}
     </a>
   );
 
-  return (
-    <aside className="toc-column">
-      <div className="toc rise" ref={navRef}>
-        <span
-          className="toc-back-slot"
-          data-show={showBack ? "" : undefined}
-          inert={!showBack}
-        >
-          <span className="toc-back-inner">
-            <BackLink className="toc-back" to="/blog">
-              writing
-            </BackLink>
+  if (!entries.length) return null;
+
+  const outline = (
+    <nav aria-label="contents">
+      {rows.map((row) =>
+        "children" in row ? (
+          <span
+            className="toc-children"
+            data-open={
+              active === row.parent || activeParent === row.parent
+                ? ""
+                : undefined
+            }
+            key={`children-${row.parent}`}
+          >
+            <span className="toc-children-inner">{row.children.map(link)}</span>
           </span>
-        </span>
-        <nav aria-label="contents">
-          <span className="toc-label">contents</span>
-          {rows.map((row) =>
-            "children" in row ? (
-              <span
-                className="toc-children"
-                data-open={
-                  active === row.parent || activeParent === row.parent
-                    ? ""
-                    : undefined
-                }
-                key={`children-${row.parent}`}
-              >
-                <span className="toc-children-inner">
-                  {row.children.map(link)}
-                </span>
-              </span>
-            ) : (
-              link(row)
-            )
-          )}
-        </nav>
+        ) : (
+          link(row)
+        )
+      )}
+    </nav>
+  );
+
+  return (
+    <>
+      <div className="running-head paper" hidden={!showBack}>
+        <BackLink to="/blog">writing</BackLink>
+        <button
+          aria-haspopup="dialog"
+          type="button"
+          onClick={() => sheet.current?.showModal()}
+        >
+          <span className="truncate">
+            {entries.find((entry) => entry.id === active)?.text ?? "contents"}
+          </span>
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="12"
+            viewBox="0 0 16 12"
+            stroke="currentColor"
+          >
+            <path d="M0 1h16M0 6h16M0 11h10" />
+          </svg>
+          <span className="sr-only">open contents</span>
+        </button>
       </div>
-    </aside>
+      <dialog
+        aria-label="contents"
+        className="toc-sheet paper"
+        closedby="any"
+        ref={sheet}
+      >
+        <header>
+          <span>contents</span>
+          <button type="button" onClick={() => sheet.current?.close()}>
+            close
+          </button>
+        </header>
+        {outline}
+      </dialog>
+      <aside className="toc-column">
+        <div className="toc rise">
+          <span
+            className="toc-back-slot"
+            data-show={showBack ? "" : undefined}
+            inert={!showBack}
+          >
+            <span className="toc-back-inner">
+              <BackLink className="toc-back" to="/blog">
+                writing
+              </BackLink>
+            </span>
+          </span>
+          <span className="toc-label">contents</span>
+          {outline}
+        </div>
+      </aside>
+    </>
   );
 }
 
