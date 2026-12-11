@@ -1,3 +1,4 @@
+import { loadAndParseConfig } from "@cloudflare/config";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import mdx from "@mdx-js/rollup";
 import rehypeShikiFromHighlighter from "@shikijs/rehype/core";
@@ -40,6 +41,18 @@ const highlighter = await createHighlighterCore({
   langs: [import("@shikijs/langs/c"), import("@shikijs/langs/python")],
   engine: createJavaScriptRegexEngine(),
 });
+
+// Dev-only: `bun run dev` runs the DO worker too. Loaded the way the plugin
+// loads the entry config, since it imports its entrypoint as a cf-worker module.
+const { worker: room } = (
+  await loadAndParseConfig("./workers/room/cloudflare.config.ts", {
+    isPreview: false,
+    mode: "development",
+  })
+).config;
+if (!room) {
+  throw new Error("workers/room/cloudflare.config.ts defines no worker");
+}
 
 const LONG_LIVED = {
   "Cache-Control": "public, max-age=86400",
@@ -131,17 +144,8 @@ export default defineConfig({
   plugins: [
     cloudflare({
       viteEnvironment: { name: "ssr" },
-      auxiliaryWorkers: [
-        {
-          configPath: "./workers/room/wrangler.jsonc",
-          // Room is SQLite-backed in production through the v1 transfer from
-          // `www`, which local dev can't follow; without this it has no SQL.
-          config: ({ migrations }) => {
-            migrations[0] = { tag: "v1", new_sqlite_classes: ["Room"] };
-          },
-          devOnly: true,
-        },
-      ],
+      auxiliaryWorkers: [{ config: room }],
+      types: { includeRuntime: false },
     }),
     {
       enforce: "pre",
