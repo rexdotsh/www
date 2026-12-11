@@ -16,7 +16,7 @@ const RIPPLE_MS = 900;
 const THEME_KEY = "theme";
 const THEME_COLORS: Record<Theme, string> = {
   light: "#faf8f2",
-  dark: "#131315",
+  dark: "#091b1c",
 };
 
 // Before first paint: the theme, its toolbar colour, and the sound setting the

@@ -24,24 +24,24 @@
 
 :root {
   color-scheme: light;
-  --background: light-dark(#faf8f2, #131315);
-  --card: light-dark(#ffffff, #1c1c1f);
-  --ink: light-dark(#17140f, #e8e6e3);
-  --rose: light-dark(#b3123a, #e94b70);
-  --muted: light-dark(#605849, #a09c94);
-  --faint: light-dark(#726a5a, #8a8780);
-  --heat-0: light-dark(#efe9dc, #232326);
-  --heat-1: light-dark(#f0c3cd, #52273a);
-  --heat-2: light-dark(#e5798f, #96304f);
-  --heat-3: light-dark(#ce2955, #cf3f63);
-  --heat-4: light-dark(#8f1236, #ef7d99);
-  --body: light-dark(#2b2620, #cfcdc9);
-  --rose-0: light-dark(#7c1030, #b42f52);
-  --rose-1: light-dark(#a3123c, #d43a62);
-  --rose-2: light-dark(#ce2955, #ea5d80);
-  --rose-3: light-dark(#e35c7c, #f48ca6);
-  --rose-4: light-dark(#f0a0b2, #f9bccb);
-  --rose-glow: light-dark(#ef7f9a, #ffd6df);
+  --background: light-dark(#faf8f2, #091b1c);
+  --card: light-dark(#ffffff, #122c2b);
+  --ink: light-dark(#17140f, #f2edd9);
+  --rose: light-dark(#b3123a, #ffbf86);
+  --muted: light-dark(#605849, #bdccbe);
+  --faint: light-dark(#726a5a, #99b0a3);
+  --heat-0: light-dark(#efe9dc, #20413b);
+  --heat-1: light-dark(#f0c3cd, #286352);
+  --heat-2: light-dark(#e5798f, #4d9b82);
+  --heat-3: light-dark(#ce2955, #73d9b2);
+  --heat-4: light-dark(#8f1236, #f4ecaa);
+  --body: light-dark(#2b2620, #dedfcc);
+  --rose-0: light-dark(#7c1030, #48a89a);
+  --rose-1: light-dark(#a3123c, #73d9b2);
+  --rose-2: light-dark(#ce2955, #f4ecaa);
+  --rose-3: light-dark(#e35c7c, #ffbf86);
+  --rose-4: light-dark(#f0a0b2, #ffa579);
+  --rose-glow: light-dark(#ef7f9a, #fffbd3);
   --shade: light-dark(rgb(23 20 15 / 0.045), transparent);
   --sheet-bottom: max(1.5rem, env(safe-area-inset-bottom));
   --card-shadow:
