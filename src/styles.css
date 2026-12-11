@@ -24,24 +24,24 @@
 
 :root {
   color-scheme: light;
-  --background: light-dark(#faf8f2, #131315);
-  --card: light-dark(#ffffff, #1c1c1f);
-  --ink: light-dark(#17140f, #e8e6e3);
-  --rose: light-dark(#b3123a, #e94b70);
-  --muted: light-dark(#605849, #a09c94);
-  --faint: light-dark(#726a5a, #8a8780);
+  --background: light-dark(#f7f2e6, #091c23);
+  --card: light-dark(#fcf8ec, #112931);
+  --ink: light-dark(#142f36, #f6edd9);
+  --rose: light-dark(#a33421, #ff996f);
+  --muted: light-dark(#405962, #b8c9c8);
+  --faint: light-dark(#59676a, #91a7a9);
   --heat-0: light-dark(#efe9dc, #232326);
   --heat-1: light-dark(#f0c3cd, #52273a);
   --heat-2: light-dark(#e5798f, #96304f);
   --heat-3: light-dark(#ce2955, #cf3f63);
   --heat-4: light-dark(#8f1236, #ef7d99);
-  --body: light-dark(#2b2620, #cfcdc9);
-  --rose-0: light-dark(#7c1030, #b42f52);
-  --rose-1: light-dark(#a3123c, #d43a62);
-  --rose-2: light-dark(#ce2955, #ea5d80);
-  --rose-3: light-dark(#e35c7c, #f48ca6);
-  --rose-4: light-dark(#f0a0b2, #f9bccb);
-  --rose-glow: light-dark(#ef7f9a, #ffd6df);
+  --body: light-dark(#24383b, #dddccd);
+  --rose-0: light-dark(#7f281d, #da6045);
+  --rose-1: light-dark(#a23723, #f48053);
+  --rose-2: light-dark(#ca4d23, #ffa367);
+  --rose-3: light-dark(#df703b, #ffc989);
+  --rose-4: light-dark(#e49761, #ffe0a3);
+  --rose-glow: light-dark(#e48944, #fff3cd);
   --shade: light-dark(rgb(23 20 15 / 0.045), transparent);
   --sheet-bottom: max(1.5rem, env(safe-area-inset-bottom));
   --card-shadow:
@@ -350,6 +350,38 @@ html[data-vt="theme"]::view-transition-new(root) {
   display: inline-block;
   animation: full-stop 950ms var(--ease-strong) backwards;
   animation-delay: inherit;
+}
+
+.chart-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--ink) 25%, transparent);
+  font: 11px var(--font-mono);
+  color: var(--muted);
+}
+.chart-bar a {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 44px;
+}
+.chart-bar a:first-child {
+  margin-right: auto;
+}
+.chart-bar a:is(:hover, [aria-current]) {
+  color: var(--rose);
+}
+.chart-bar svg {
+  transition: rotate 0.5s var(--ease-strong);
+}
+.chart-bar a:hover svg {
+  rotate: 50deg;
+}
+.chart-bar + h1 {
+  font-size: clamp(3.5rem, 7vw, 5rem);
+  font-style: italic;
 }
 
 .back-link {

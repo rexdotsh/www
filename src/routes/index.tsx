@@ -1,288 +1,415 @@
-import { createFileRoute, getRouteApi } from "@tanstack/react-router";
-import {
-  type CSSProperties,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import Guestbook from "@/components/guestbook";
 import ParticleRose, { type RoseMode } from "@/components/particle-rose";
-import { TheSentence, type SentenceWord } from "@/components/the-sentence";
-import TintStrips from "@/components/tint-strips";
+import { Lamp, Sparkline } from "@/components/fleet";
+import { EMAIL, getIdentity, LINKS, PROJECTS } from "@/lib/content";
+import type { Fleet } from "@/lib/fleet";
 import { baseUrlOf, embedLink, preloadFont } from "@/lib/head";
-import { type SiteStats, visitorTag } from "@/lib/stats";
+import { PUBLISHED_META } from "@/lib/posts-meta";
+import { SCALE, sfx } from "@/lib/sfx";
 import { useNowPlaying } from "@/lib/use-now-playing";
 import { usePreview } from "@/lib/use-preview";
-import { useSiteStats, visitor } from "@/lib/use-stats";
-import instrumentItalicWoff2 from "../fonts/instrument-serif-italic-core.woff2?url";
+import { beacon } from "@/lib/use-stats";
+import { getJson } from "@/lib/utils";
+import italic from "../fonts/instrument-serif-italic-core.woff2?url";
 import homeCss from "../home.css?url";
 
-const rootRoute = getRouteApi("__root__");
+const root = getRouteApi("__root__");
+const stations = [
+  { name: "projects", mode: "cube", x: 23, y: 14 },
+  { name: "writing", mode: "caret", x: 77, y: 14 },
+  { name: "workshop", mode: "churn", x: 95, y: 50 },
+  { name: "music", mode: "art", x: 77, y: 86 },
+  { name: "contact", mode: "hi", x: 23, y: 86 },
+  { name: "about", mode: "shiver", x: 5, y: 50 },
+] as const;
 
 export const Route = createFileRoute("/")({
   component: Home,
+  validateSearch: (search): { section?: string } => ({
+    section: stations.find((s) => s.name === search.section)?.name,
+  }),
   head: ({ matches }) => ({
     links: [
       { rel: "stylesheet", href: homeCss },
       embedLink(`${baseUrlOf(matches)}/api/embed.json`),
-      preloadFont(instrumentItalicWoff2),
+      preloadFont(italic),
     ],
   }),
 });
 
-// Lifts are tuned for a phone page that fits the screen; --below adds whatever
-// is still under the fold. They also decide whether the rose's caption shows:
-// for builds, writes, workshop and hi the card sits over it on purpose. In
-// landscape the rose can't clear a sheet, so it stays put behind it.
-const ROSE: Record<
-  SentenceWord,
-  { caption: string; lift: string; mode: RoseMode }
-> = {
-  name: {
-    mode: "shiver",
-    caption: "( flustered )",
-    lift: "max-md:portrait:-translate-y-[calc(50px_+_var(--below))]",
-  },
-  builds: {
-    mode: "cube",
-    caption: "( assembling )",
-    lift: "max-md:portrait:-translate-y-[calc(218px_+_var(--below))]",
-  },
-  writes: {
-    mode: "caret",
-    caption: "( waiting for the first word )",
-    lift: "max-md:portrait:-translate-y-[calc(66px_+_var(--below))]",
-  },
-  workshop: {
-    mode: "churn",
-    caption: "( keeping the lights on )",
-    lift: "max-md:portrait:-translate-y-[calc(98px_+_var(--below))]",
-  },
-  music: {
-    mode: "art",
-    caption: "( listening for something )",
-    lift: "max-md:portrait:-translate-y-[calc(85px_+_var(--below))]",
-  },
-  hi: {
-    mode: "hi",
-    caption: "( saying it back )",
-    lift: "max-md:portrait:-translate-y-[calc(66px_+_var(--below))]",
-  },
-  resume: {
-    mode: "paper",
-    caption: "( pretending to be a document )",
-    lift: "max-md:portrait:-translate-y-[calc(50px_+_var(--below))]",
-  },
-};
-const MUSIC_COMPACT_LIFT =
-  "max-md:portrait:-translate-y-[calc(73px_+_var(--below))]";
-
-const GREETING_MS = 4200;
-const NOTE_EVERY_MS = 11_000;
-const NOTE_FOR_MS = 3800;
-const RECENT_AGO_RE = /^(just now|[1-4]m)$/;
-
-const roseNotes = (stats: SiteStats | null) => {
-  if (!stats) {
-    return [];
-  }
-  const notes: string[] = [];
-  // Assumes this visit is counted: at worst, one person too few.
-  const others = stats.online - 1;
-  if (others === 1) {
-    notes.push("( one other person is looking at this )");
-  } else if (others > 1) {
-    notes.push(`( ${others} others are looking at this )`);
-  }
-  const mine = visitorTag(visitor());
-  const arrival = stats.recent.find(
-    (r) =>
-      r.tag !== mine && RECENT_AGO_RE.test(r.ago) && r.place !== "somewhere"
+function Instrument() {
+  return (
+    <svg
+      className="instrument"
+      viewBox="-320 -320 640 640"
+      fill="none"
+      stroke="currentColor"
+      aria-hidden="true"
+    >
+      <defs>
+        <path
+          id="star"
+          d="M0 -12Q1 -1 9 0Q1 1 0 12Q-1 1 -9 0Q-1 -1 0 -12Z"
+          fill="currentColor"
+          stroke="none"
+        />
+        <g id="division">
+          <path d="M0 -294v13" />
+          <path
+            opacity=".6"
+            strokeWidth=".65"
+            d="M5 -294v6m5-6v6m5-6v6m5-6v6"
+          />
+        </g>
+        <g id="sector">
+          {Array.from({ length: 6 }, (_, i) => (
+            <use key={i} href="#division" transform={`rotate(${i * 5})`} />
+          ))}
+        </g>
+      </defs>
+      <g opacity=".48" strokeWidth=".8">
+        <circle r="295" />
+        <circle r="280" />
+        {Array.from({ length: 12 }, (_, i) => (
+          <use key={i} href="#sector" transform={`rotate(${i * 30})`} />
+        ))}
+        <circle r="266" strokeDasharray="1 5" />
+        <circle r="195" />
+        <circle r="186" strokeDasharray="2 6" />
+        <path d="M0 -308V-195M0 195V308M-307 0H-195M195 0H307" />
+        <g transform="rotate(-28)">
+          <ellipse rx="368" ry="165" />
+          <ellipse rx="369" ry="170" strokeDasharray="2 5" />
+        </g>
+        <ellipse
+          transform="rotate(39)"
+          rx="316"
+          ry="174"
+          strokeDasharray="3 5"
+        />
+      </g>
+      <use href="#star" y="-295" />
+      <use href="#star" y="295" />
+      <g className="revolve" stroke="var(--rose)">
+        <circle cx="96" cy="-170" r="6" fill="var(--background)" />
+        <circle cx="96" cy="-170" r="2" fill="var(--rose)" />
+        <circle cx="-149" cy="126" r="4" fill="var(--rose)" />
+        <path d="M-195 0a195 195 0 0 1 44 -124" />
+      </g>
+      <g transform="rotate(-28)">
+        <circle cx="368" r="4" fill="currentColor" />
+        <circle cx="-368" r="7" fill="var(--background)" />
+      </g>
+      <use href="#star" x="-165" y="165" />
+      <use href="#star" x="-103" y="-210" />
+      <use href="#star" x="221" y="79" />
+    </svg>
   );
-  if (arrival) {
-    notes.push(`( someone in ${arrival.place} just arrived )`);
-  }
-  if (stats.today >= 10) {
-    notes.push(`( ${stats.today} of you today. hi. )`);
-  }
-  return notes;
-};
-
-const HOST_PREFIX_RE = /^(?:www|m|l|lm|old|mobile|out|link)\./;
-const HOST_ALIASES: Record<string, string> = {
-  "t.co": "x.com",
-  "twitter.com": "x.com",
-  "lnkd.in": "linkedin.com",
-  "news.ycombinator.com": "hacker news",
-  "com.google.android.gm": "gmail",
-  "mail.google.com": "gmail",
-};
-
-const referrerHost = () => {
-  try {
-    const host = new URL(document.referrer).hostname.replace(
-      HOST_PREFIX_RE,
-      ""
-    );
-    if (!host || host === location.hostname) {
-      return null;
-    }
-    return HOST_ALIASES[host] ?? host;
-  } catch {
-    return null;
-  }
-};
-
-function useRoseNote(idle: boolean, stats: SiteStats | null, greet: boolean) {
-  const [note, setNote] = useState<string | null>(null);
-  const notesRef = useRef<string[]>([]);
-  notesRef.current = roseNotes(stats);
-
-  useEffect(() => {
-    const host = greet ? referrerHost() : null;
-    if (!host) {
-      return;
-    }
-    setNote(`( ${host} sent you. hi. )`);
-    const timer = setTimeout(() => setNote(null), GREETING_MS);
-    return () => clearTimeout(timer);
-  }, [greet]);
-
-  useEffect(() => {
-    if (!idle) {
-      setNote(null);
-      return;
-    }
-    let i = 0;
-    let hide: ReturnType<typeof setTimeout>;
-    const show = setInterval(() => {
-      const notes = notesRef.current;
-      if (notes.length === 0) {
-        return;
-      }
-      setNote(notes[i % notes.length]);
-      i += 1;
-      hide = setTimeout(() => setNote(null), NOTE_FOR_MS);
-    }, NOTE_EVERY_MS);
-    return () => {
-      clearInterval(show);
-      clearTimeout(hide);
-    };
-  }, [idle]);
-
-  return note;
 }
 
-let introPlayed = false;
+function Projects() {
+  const [graph, setGraph] = useState<{
+    weeks: number[][];
+    total: number;
+  } | null>(null);
+  useEffect(() => {
+    void getJson<NonNullable<typeof graph>>("/api/github/contributions").then(
+      setGraph
+    );
+  }, []);
+  return (
+    <>
+      {PROJECTS.map((p) => (
+        <a key={p.name} href={p.href} className="atlas-row">
+          <span>
+            {p.name}
+            <small>{p.description}</small>
+          </span>
+          <span aria-hidden="true">→</span>
+        </a>
+      ))}
+      <a href={LINKS.github} className="sky-graph">
+        <svg viewBox="0 0 312 42" aria-hidden="true">
+          {graph?.weeks
+            .slice(-52)
+            .map((week, i) =>
+              week.map((level, j) =>
+                level >= 0 ? (
+                  <circle
+                    key={`${i}-${j}`}
+                    cx={3 + i * 6}
+                    cy={3 + j * 6}
+                    r={level ? 2.1 : 1}
+                    fill={level ? "var(--rose)" : "currentColor"}
+                    opacity={level ? level / 4 : 0.3}
+                  />
+                ) : null
+              )
+            )}
+        </svg>
+        {graph
+          ? `${graph.total.toLocaleString("en-US")} contributions, past year`
+          : "more on github"}{" "}
+        →
+      </a>
+    </>
+  );
+}
+
+function Workshop() {
+  const [fleet, setFleet] = useState<Fleet | null>(null);
+  useEffect(() => {
+    void getJson<Fleet>("/api/fleet").then(setFleet);
+  }, []);
+  return (
+    <>
+      <div className="min-h-48">
+        {fleet?.hosts.map((host) => (
+          <div key={host.id} className="fleet-peek-row">
+            <Lamp health={host.health} />
+            <span>{host.id}</span>
+            <Sparkline
+              className="text-rose"
+              data={host.cpuSpark.slice(-24)}
+              max={100}
+              delay={0}
+            />
+            <span>{host.health === "up" ? `${host.cpu}%` : host.health}</span>
+          </div>
+        )) ?? "four machines and what they run."}
+      </div>
+      <Link className="atlas-action" to="/status">
+        full readings →
+      </Link>
+    </>
+  );
+}
 
 function Home() {
-  const { hostname } = rootRoute.useLoaderData();
-  const [intro] = useState(() => !introPlayed);
-  useEffect(() => {
-    introPlayed = true;
-  }, []);
+  const identity = getIdentity(root.useLoaderData().hostname);
+  const { section } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [hover, setHover] = useState<RoseMode | null>(null);
+  const [list, setList] = useState(false);
+  const active = stations.findIndex((item) => item.name === section);
+  const station = stations[active];
   const { artFadeRef, previewing, previewUrl, toggle, track, warm } =
     usePreview(useNowPlaying());
-  const [word, setWord] = useState<SentenceWord | null>(null);
-  const mainRef = useRef<HTMLElement>(null);
-  const [below, setBelow] = useState(0);
-
-  // A card can't be open while the page scrolls; only a resize moves this.
-  useLayoutEffect(() => {
-    const main = mainRef.current;
-    if (!(word && main)) {
-      return;
+  const mode = station?.mode ?? hover ?? (previewing ? "art" : "rest");
+  const title = useRef<HTMLHeadingElement>(null);
+  const last = useRef(-1);
+  useEffect(() => {
+    setHover(null);
+    if (active >= 0) {
+      title.current?.focus({ preventScroll: true });
+    } else if (last.current >= 0) {
+      document
+        .getElementById(`point-${last.current}`)
+        ?.focus({ preventScroll: true });
     }
-    const measure = () =>
-      setBelow(main.scrollHeight - main.clientHeight - main.scrollTop);
-    measure();
-    addEventListener("resize", measure);
-    return () => removeEventListener("resize", measure);
-  }, [word]);
+    last.current = active;
+  }, [active]);
 
   useEffect(() => {
-    if (word === "music") {
-      warm();
+    if (section === "music") warm();
+    if (!section) return;
+    const escape = (event: KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        !document.querySelector(".guestbook[data-open]")
+      )
+        void navigate({ search: {} });
+    };
+    addEventListener("keydown", escape);
+    return () => removeEventListener("keydown", escape);
+  }, [section, navigate, warm]);
+
+  const page = () => {
+    switch (section) {
+      case "projects":
+        return <Projects />;
+      case "writing":
+        return (
+          <>
+            {PUBLISHED_META.map((post) => (
+              <Link
+                className="atlas-row"
+                key={post.slug}
+                to="/blog/$slug"
+                params={{ slug: post.slug }}
+              >
+                <span>
+                  {post.title}
+                  <small>
+                    {post.dateLabel} · {post.description}
+                  </small>
+                </span>
+                →
+              </Link>
+            ))}
+            <Link to="/blog" className="atlas-action">
+              all writing →
+            </Link>
+          </>
+        );
+      case "workshop":
+        return <Workshop />;
+      case "music":
+        return track ? (
+          <>
+            <p className="kicker">
+              {track.isPlaying ? "playing now" : "last played"}
+            </p>
+            <a className="atlas-row" href={track.url}>
+              <span>
+                {track.name}
+                <small>{track.artist}</small>
+              </span>
+              →
+            </a>
+            {previewUrl ? (
+              <button className="atlas-action" type="button" onClick={toggle}>
+                {previewing ? "pause preview" : "play preview"}
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <p>nothing playing right now.</p>
+        );
+      case "contact":
+        return (
+          <>
+            <a
+              className="atlas-row"
+              href={LINKS.email}
+              onClick={() => beacon({ type: "hi" })}
+            >
+              {EMAIL} <span>→</span>
+            </a>
+            <a className="atlas-row" href={LINKS.twitter}>
+              @{identity.handle} <span>→</span>
+            </a>
+          </>
+        );
+      case "about":
+        return (
+          <>
+            <p className="atlas-note">
+              i’m {identity.name}. i build things for the web, write about some
+              of them, and keep a few servers running.
+            </p>
+            <a
+              className="atlas-action"
+              href={`https://${identity.otherDomain}`}
+            >
+              also {identity.otherName} →
+            </a>
+            {identity.isMridul ? (
+              <a className="atlas-action ml-5" href={LINKS.resume}>
+                resume →
+              </a>
+            ) : null}
+          </>
+        );
     }
-  }, [word, warm]);
-
-  const albumArt = track?.thumb ?? null;
-
-  const mode = word ? ROSE[word].mode : previewing ? "art" : "rest";
-  const stats = useSiteStats();
-  const roseNote = useRoseNote(!(word || previewing), stats, intro);
-
-  const caption = (() => {
-    if (roseNote) {
-      return roseNote;
-    }
-    if (word === "music" || (!word && previewing)) {
-      if (previewing) {
-        return "( humming along )";
-      }
-      if (albumArt) {
-        return previewUrl
-          ? "( dressed as the cover, press play )"
-          : "( dressed as the album cover )";
-      }
-      return ROSE.music.caption;
-    }
-    return word ? ROSE[word].caption : "( alive, technically )";
-  })();
-
-  const liftClass = word
-    ? word === "music" && !track?.isPlaying
-      ? MUSIC_COMPACT_LIFT
-      : ROSE[word].lift
-    : "";
+  };
 
   return (
     <main
-      className="fixed inset-0 overflow-y-auto paper paper-lit font-serif-display text-ink"
-      ref={mainRef}
+      className="atlas paper"
+      data-open={station ? "" : undefined}
+      data-list={list && !station ? "" : undefined}
     >
-      <div className="home mx-auto flex min-h-full w-full max-w-6xl flex-col justify-between gap-8 px-7 pt-14 pb-[max(2rem,env(safe-area-inset-bottom))] md:flex-row md:items-center md:justify-normal md:gap-14 md:py-[min(4rem,9vh)] md:pr-[max(3rem,env(safe-area-inset-right))] md:pl-[max(3rem,env(safe-area-inset-left))]">
-        <div className="sentence-root relative max-w-2xl md:flex-1">
-          <TheSentence
-            className="text-[clamp(1.9rem,8.6vw,2.5rem)] leading-[1.22] tracking-[-0.01em] md:text-[clamp(1.9rem,4.4vw,3.5rem)] md:leading-[1.2]"
-            hostname={hostname}
-            onPreviewToggle={previewUrl ? toggle : undefined}
-            onWordHover={setWord}
-            previewPlaying={previewing}
-            track={track}
-            wordStagger={intro}
+      <header className="atlas-brand">
+        <h1>
+          <Link to="/" search={{}}>
+            hi, i’m <em>{identity.name}</em>.
+          </Link>
+        </h1>
+        <p>software &amp; writing</p>
+      </header>
+      <div className="sky">
+        <div className="chart">
+          <Instrument />
+          <ParticleRose
+            mode={mode}
+            artUrl={track?.thumb ?? null}
+            artFadeRef={artFadeRef}
+            className="w-[46%]"
+            intro
           />
+          <nav aria-label="explore" className="points">
+            {stations.map(({ name, x, y, mode: shape }, i) => (
+              <Link
+                id={`point-${i}`}
+                key={name}
+                to="/"
+                search={{ section: name }}
+                aria-label={name}
+                className="point"
+                data-side={x < 50 ? "left" : "right"}
+                style={{ "--x": `${x}%`, "--y": `${y}%` } as CSSProperties}
+                onFocus={(e) => {
+                  if (e.target.matches(":focus-visible")) setHover(shape);
+                }}
+                onBlur={() => setHover(null)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") setHover(shape);
+                }}
+                onPointerLeave={() => setHover(null)}
+                onClick={() => sfx("tick", SCALE[i])}
+              >
+                <span className="planet" />
+                <span className="point-label">
+                  <small>0{i + 1}</small>
+                  {name}
+                </span>
+              </Link>
+            ))}
+          </nav>
         </div>
-
-        <div
-          className={`${intro ? "rise " : ""}relative z-20 flex shrink-0 flex-col items-center md:z-auto`}
-          style={{ animationDelay: "200ms" }}
-        >
-          <div
-            className={`rose-lift flex flex-col items-center transition-transform duration-300 ease-strong ${liftClass}`}
-            style={{ "--below": `${below}px` } as CSSProperties}
-          >
-            <ParticleRose
-              artFadeRef={artFadeRef}
-              artUrl={albumArt}
-              className="w-[min(64vw,300px)] md:w-[min(34vw,440px)]"
-              intro={intro}
-              mode={mode}
-            />
-            <p
-              aria-hidden="true"
-              className="mt-2.5 hidden h-4 font-mono text-faint text-[10px] italic md:block"
-            >
-              <span className="swap-in" key={caption}>
-                {caption}
-              </span>
-            </p>
-            <Guestbook caption={caption} />
-          </div>
-        </div>
+        {station ? (
+          <section className="observation" key={section}>
+            <div className="atlas-strip">
+              <Link to="/" search={{}}>
+                ← {list ? "list" : "map"}
+              </Link>
+              <span>0{active + 1} / 06</span>
+              <Link
+                to="/"
+                search={{
+                  section: stations[(active + 1) % stations.length].name,
+                }}
+              >
+                next →
+              </Link>
+            </div>
+            <h2 tabIndex={-1} ref={title}>
+              {section}
+              <span>.</span>
+            </h2>
+            {page()}
+          </section>
+        ) : null}
       </div>
-      <TintStrips />
+      <footer>
+        <Guestbook caption="( guestbook )" />
+        {previewing ? (
+          <button type="button" onClick={toggle}>
+            pause preview
+          </button>
+        ) : station ? (
+          <Link to="/" search={{}}>
+            back to {list ? "list" : "map"}
+          </Link>
+        ) : (
+          <button type="button" onClick={() => setList((v) => !v)}>
+            {list ? "map view" : "list view"}
+          </button>
+        )}
+      </footer>
     </main>
   );
 }
