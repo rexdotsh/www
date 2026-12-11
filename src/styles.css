@@ -352,6 +352,39 @@ html[data-vt="theme"]::view-transition-new(root) {
   animation-delay: inherit;
 }
 
+.lost-bloom {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  width: 300%;
+  max-width: none;
+  left: -100%;
+  transform-origin: bottom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lost-pixel {
+    animation: gather 0.8s var(--ease-spring) backwards;
+    transition:
+      transform 0.3s ease-out,
+      opacity 0.3s ease-out;
+  }
+  .lost-bloom {
+    animation: sprout 0.5s var(--ease-spring) 0.55s backwards;
+  }
+}
+
+@keyframes gather {
+  from {
+    translate: var(--scatter);
+    opacity: 0;
+  }
+}
+@keyframes sprout {
+  from {
+    scale: 1 0;
+  }
+}
+
 .back-link {
   display: inline-flex;
   align-items: center;
