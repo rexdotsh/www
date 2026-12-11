@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./fonts.css";
 @import "./fleet.css";
+@import "./line.css";
 
 @theme inline {
   --font-mono:
@@ -24,10 +25,10 @@
 
 :root {
   color-scheme: light;
-  --background: light-dark(#faf8f2, #131315);
-  --card: light-dark(#ffffff, #1c1c1f);
-  --ink: light-dark(#17140f, #e8e6e3);
-  --rose: light-dark(#b3123a, #e94b70);
+  --background: light-dark(#faf3df, #111b32);
+  --card: light-dark(#fff9ea, #192943);
+  --ink: light-dark(#182f36, #f6ead2);
+  --rose: light-dark(#b5331c, #ffab7a);
   --muted: light-dark(#605849, #a09c94);
   --faint: light-dark(#726a5a, #8a8780);
   --heat-0: light-dark(#efe9dc, #232326);

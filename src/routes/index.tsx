@@ -1,20 +1,29 @@
-import { createFileRoute, getRouteApi } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  getRouteApi,
+  Link,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import {
   type CSSProperties,
   useEffect,
-  useLayoutEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
 import Guestbook from "@/components/guestbook";
-import ParticleRose, { type RoseMode } from "@/components/particle-rose";
-import { TheSentence, type SentenceWord } from "@/components/the-sentence";
-import TintStrips from "@/components/tint-strips";
+import { Gondola } from "@/components/gondola";
+import ParticleRose from "@/components/particle-rose";
+import { Line, STOPS } from "@/components/line";
+import { EMAIL, getIdentity, LINKS, PROJECTS } from "@/lib/content";
+import { type Fleet, summarize } from "@/lib/fleet";
+import { getJson } from "@/lib/utils";
+import { PUBLISHED_META } from "@/lib/posts-meta";
+import { sfx } from "@/lib/sfx";
 import { baseUrlOf, embedLink, preloadFont } from "@/lib/head";
-import { type SiteStats, visitorTag } from "@/lib/stats";
 import { useNowPlaying } from "@/lib/use-now-playing";
 import { usePreview } from "@/lib/use-preview";
-import { useSiteStats, visitor } from "@/lib/use-stats";
 import instrumentItalicWoff2 from "../fonts/instrument-serif-italic-core.woff2?url";
 import homeCss from "../home.css?url";
 
@@ -31,258 +40,225 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-// Lifts are tuned for a phone page that fits the screen; --below adds whatever
-// is still under the fold. They also decide whether the rose's caption shows:
-// for builds, writes, workshop and hi the card sits over it on purpose. In
-// landscape the rose can't clear a sheet, so it stays put behind it.
-const ROSE: Record<
-  SentenceWord,
-  { caption: string; lift: string; mode: RoseMode }
-> = {
-  name: {
-    mode: "shiver",
-    caption: "( flustered )",
-    lift: "max-md:portrait:-translate-y-[calc(50px_+_var(--below))]",
-  },
-  builds: {
-    mode: "cube",
-    caption: "( assembling )",
-    lift: "max-md:portrait:-translate-y-[calc(218px_+_var(--below))]",
-  },
-  writes: {
-    mode: "caret",
-    caption: "( waiting for the first word )",
-    lift: "max-md:portrait:-translate-y-[calc(66px_+_var(--below))]",
-  },
-  workshop: {
-    mode: "churn",
-    caption: "( keeping the lights on )",
-    lift: "max-md:portrait:-translate-y-[calc(98px_+_var(--below))]",
-  },
-  music: {
-    mode: "art",
-    caption: "( listening for something )",
-    lift: "max-md:portrait:-translate-y-[calc(85px_+_var(--below))]",
-  },
-  hi: {
-    mode: "hi",
-    caption: "( saying it back )",
-    lift: "max-md:portrait:-translate-y-[calc(66px_+_var(--below))]",
-  },
-  resume: {
-    mode: "paper",
-    caption: "( pretending to be a document )",
-    lift: "max-md:portrait:-translate-y-[calc(50px_+_var(--below))]",
-  },
-};
-const MUSIC_COMPACT_LIFT =
-  "max-md:portrait:-translate-y-[calc(73px_+_var(--below))]";
-
-const GREETING_MS = 4200;
-const NOTE_EVERY_MS = 11_000;
-const NOTE_FOR_MS = 3800;
-const RECENT_AGO_RE = /^(just now|[1-4]m)$/;
-
-const roseNotes = (stats: SiteStats | null) => {
-  if (!stats) {
-    return [];
-  }
-  const notes: string[] = [];
-  // Assumes this visit is counted: at worst, one person too few.
-  const others = stats.online - 1;
-  if (others === 1) {
-    notes.push("( one other person is looking at this )");
-  } else if (others > 1) {
-    notes.push(`( ${others} others are looking at this )`);
-  }
-  const mine = visitorTag(visitor());
-  const arrival = stats.recent.find(
-    (r) =>
-      r.tag !== mine && RECENT_AGO_RE.test(r.ago) && r.place !== "somewhere"
-  );
-  if (arrival) {
-    notes.push(`( someone in ${arrival.place} just arrived )`);
-  }
-  if (stats.today >= 10) {
-    notes.push(`( ${stats.today} of you today. hi. )`);
-  }
-  return notes;
-};
-
-const HOST_PREFIX_RE = /^(?:www|m|l|lm|old|mobile|out|link)\./;
-const HOST_ALIASES: Record<string, string> = {
-  "t.co": "x.com",
-  "twitter.com": "x.com",
-  "lnkd.in": "linkedin.com",
-  "news.ycombinator.com": "hacker news",
-  "com.google.android.gm": "gmail",
-  "mail.google.com": "gmail",
-};
-
-const referrerHost = () => {
-  try {
-    const host = new URL(document.referrer).hostname.replace(
-      HOST_PREFIX_RE,
-      ""
-    );
-    if (!host || host === location.hostname) {
-      return null;
-    }
-    return HOST_ALIASES[host] ?? host;
-  } catch {
-    return null;
-  }
-};
-
-function useRoseNote(idle: boolean, stats: SiteStats | null, greet: boolean) {
-  const [note, setNote] = useState<string | null>(null);
-  const notesRef = useRef<string[]>([]);
-  notesRef.current = roseNotes(stats);
-
-  useEffect(() => {
-    const host = greet ? referrerHost() : null;
-    if (!host) {
-      return;
-    }
-    setNote(`( ${host} sent you. hi. )`);
-    const timer = setTimeout(() => setNote(null), GREETING_MS);
-    return () => clearTimeout(timer);
-  }, [greet]);
-
-  useEffect(() => {
-    if (!idle) {
-      setNote(null);
-      return;
-    }
-    let i = 0;
-    let hide: ReturnType<typeof setTimeout>;
-    const show = setInterval(() => {
-      const notes = notesRef.current;
-      if (notes.length === 0) {
-        return;
-      }
-      setNote(notes[i % notes.length]);
-      i += 1;
-      hide = setTimeout(() => setNote(null), NOTE_FOR_MS);
-    }, NOTE_EVERY_MS);
-    return () => {
-      clearInterval(show);
-      clearTimeout(hide);
-    };
-  }, [idle]);
-
-  return note;
-}
-
-let introPlayed = false;
-
 function Home() {
   const { hostname } = rootRoute.useLoaderData();
-  const [intro] = useState(() => !introPlayed);
-  useEffect(() => {
-    introPlayed = true;
-  }, []);
-  const { artFadeRef, previewing, previewUrl, toggle, track, warm } =
+  const person = getIdentity(hostname);
+  const navigate = useNavigate();
+  const hash = useLocation({ select: (l) => l.hash });
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const index = mounted ? Math.max(0, STOPS.indexOf(hash)) : 0;
+  const stop = STOPS[index];
+  const { track, previewing, previewUrl, toggle, warm, artFadeRef } =
     usePreview(useNowPlaying());
-  const [word, setWord] = useState<SentenceWord | null>(null);
-  const mainRef = useRef<HTMLElement>(null);
-  const [below, setBelow] = useState(0);
-
-  // A card can't be open while the page scrolls; only a resize moves this.
-  useLayoutEffect(() => {
-    const main = mainRef.current;
-    if (!(word && main)) {
+  const [inside, setInside] = useState(false);
+  const cabin = useRef<HTMLDialogElement>(null);
+  const start = useRef(0);
+  const move = (delta: number) => {
+    const next = STOPS[index + delta];
+    if (!next) return;
+    sfx("tick");
+    void navigate({ to: "/", hash: next === "home" ? undefined : next });
+  };
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (
+      inside ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      (e.target instanceof HTMLElement && e.target.isContentEditable)
+    )
       return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const delta = e.key === "ArrowLeft" ? -1 : 1;
+      move(delta);
+      if (e.target instanceof HTMLElement && e.target.closest(".rail"))
+        document
+          .querySelector<HTMLElement>(`[data-stop="${STOPS[index + delta]}"]`)
+          ?.focus();
     }
-    const measure = () =>
-      setBelow(main.scrollHeight - main.clientHeight - main.scrollTop);
-    measure();
-    addEventListener("resize", measure);
-    return () => removeEventListener("resize", measure);
-  }, [word]);
-
+  });
   useEffect(() => {
-    if (word === "music") {
-      warm();
-    }
-  }, [word, warm]);
-
-  const albumArt = track?.thumb ?? null;
-
-  const mode = word ? ROSE[word].mode : previewing ? "art" : "rest";
-  const stats = useSiteStats();
-  const roseNote = useRoseNote(!(word || previewing), stats, intro);
-
-  const caption = (() => {
-    if (roseNote) {
-      return roseNote;
-    }
-    if (word === "music" || (!word && previewing)) {
-      if (previewing) {
-        return "( humming along )";
-      }
-      if (albumArt) {
-        return previewUrl
-          ? "( dressed as the cover, press play )"
-          : "( dressed as the album cover )";
-      }
-      return ROSE.music.caption;
-    }
-    return word ? ROSE[word].caption : "( alive, technically )";
-  })();
-
-  const liftClass = word
-    ? word === "music" && !track?.isPlaying
-      ? MUSIC_COMPACT_LIFT
-      : ROSE[word].lift
-    : "";
-
+    const key = (e: KeyboardEvent) => onKey(e);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   return (
     <main
-      className="fixed inset-0 overflow-y-auto paper paper-lit font-serif-display text-ink"
-      ref={mainRef}
+      data-station={stop}
+      className="ride"
+      style={{ "--stop": index } as CSSProperties}
     >
-      <div className="home mx-auto flex min-h-full w-full max-w-6xl flex-col justify-between gap-8 px-7 pt-14 pb-[max(2rem,env(safe-area-inset-bottom))] md:flex-row md:items-center md:justify-normal md:gap-14 md:py-[min(4rem,9vh)] md:pr-[max(3rem,env(safe-area-inset-right))] md:pl-[max(3rem,env(safe-area-inset-left))]">
-        <div className="sentence-root relative max-w-2xl md:flex-1">
-          <TheSentence
-            className="text-[clamp(1.9rem,8.6vw,2.5rem)] leading-[1.22] tracking-[-0.01em] md:text-[clamp(1.9rem,4.4vw,3.5rem)] md:leading-[1.2]"
-            hostname={hostname}
-            onPreviewToggle={previewUrl ? toggle : undefined}
-            onWordHover={setWord}
-            previewPlaying={previewing}
-            track={track}
-            wordStagger={intro}
-          />
-        </div>
-
-        <div
-          className={`${intro ? "rise " : ""}relative z-20 flex shrink-0 flex-col items-center md:z-auto`}
-          style={{ animationDelay: "200ms" }}
-        >
-          <div
-            className={`rose-lift flex flex-col items-center transition-transform duration-300 ease-strong ${liftClass}`}
-            style={{ "--below": `${below}px` } as CSSProperties}
-          >
-            <ParticleRose
-              artFadeRef={artFadeRef}
-              artUrl={albumArt}
-              className="w-[min(64vw,300px)] md:w-[min(34vw,440px)]"
-              intro={intro}
-              mode={mode}
-            />
-            <p
-              aria-hidden="true"
-              className="mt-2.5 hidden h-4 font-mono text-faint text-[10px] italic md:block"
-            >
-              <span className="swap-in" key={caption}>
-                {caption}
-              </span>
-            </p>
-            <Guestbook caption={caption} />
-          </div>
-        </div>
+      <Guestbook caption="guestbook" />
+      <div
+        className="valley"
+        onTouchStart={(e) => {
+          start.current = e.touches[0].clientX;
+        }}
+        onTouchEnd={(e) => {
+          const dx = e.changedTouches[0].clientX - start.current;
+          if (Math.abs(dx) > 64) move(dx > 0 ? -1 : 1);
+        }}
+      >
+        <div className="sun" />
+        <div className="hills" />
+        <svg className="swifts" viewBox="0 0 160 76" aria-hidden="true">
+          <path d="M0 27q9 0 15 8 2-6 14-9-9 5-14 13-8-9-15-12M38 4q14-5 21 3Q68 1 79 6q-12-1-20 6Q51 4 38 4M71 50q10-3 17 2 7-7 13-5-8 3-13 10-7-7-17-7M128 17q6 0 10 5 4-6 14-5-7 1-14 9-6-7-10-9" />
+        </svg>
+        <Gondola
+          onOpen={() => {
+            setInside(true);
+            cabin.current?.showModal();
+            sfx("chime");
+          }}
+        />
+        <section key={stop} className="station" aria-live="polite">
+          {stop === "home" ? (
+            <>
+              <h1>
+                hi, i’m{" "}
+                <a href={`https://${person.otherDomain}`}>{person.name}</a>.
+              </h1>
+              <p>
+                i{" "}
+                <Link to="/" hash="work" activeOptions={{ includeHash: true }}>
+                  build things
+                </Link>{" "}
+                and{" "}
+                <Link
+                  to="/"
+                  hash="writing"
+                  activeOptions={{ includeHash: true }}
+                >
+                  write
+                </Link>
+                <br /> about some of them.
+              </p>
+              {person.isMridul ? (
+                <a className="depart" href={LINKS.resume}>
+                  resume →
+                </a>
+              ) : null}
+            </>
+          ) : stop === "work" ? (
+            <>
+              <h1>projects.</h1>
+              {PROJECTS.map((project) => (
+                <a className="project" key={project.name} href={project.href}>
+                  <b>{project.name}</b>
+                  <span>{project.description}</span>→
+                </a>
+              ))}
+              <a className="depart" href={LINKS.github}>
+                more on github →
+              </a>
+            </>
+          ) : stop === "writing" ? (
+            <>
+              <h1>writing.</h1>
+              {PUBLISHED_META.slice(0, 2).map((post) => (
+                <p key={post.slug}>
+                  <Link to="/blog/$slug" params={{ slug: post.slug }}>
+                    {post.title}
+                  </Link>
+                </p>
+              ))}
+              <Link className="depart" to="/blog">
+                all writing →
+              </Link>
+            </>
+          ) : stop === "workshop" ? (
+            <Workshop />
+          ) : stop === "music" ? (
+            <>
+              <h1>{track?.isPlaying ? "playing." : "last played."}</h1>
+              {track ? (
+                <>
+                  <div className="track">
+                    {track.cover ? (
+                      <img alt="" width="76" height="76" src={track.cover} />
+                    ) : null}
+                    <p>
+                      <a href={track.url}>{track.name}</a>
+                      <span>{track.artist}</span>
+                    </p>
+                  </div>
+                  {previewUrl ? (
+                    <button
+                      className="depart"
+                      type="button"
+                      onPointerEnter={warm}
+                      onFocus={warm}
+                      onClick={toggle}
+                    >
+                      {previewing ? "stop preview" : "play preview"}
+                    </button>
+                  ) : null}
+                </>
+              ) : (
+                <p>nothing on right now.</p>
+              )}
+            </>
+          ) : (
+            <>
+              <h1>say hi.</h1>
+              <p>
+                <a href={LINKS.email}>{EMAIL}</a>
+                <br />
+                <a href={LINKS.twitter}>@{person.handle}</a>
+              </p>
+              <a className="depart" href={`https://${person.otherDomain}`}>
+                also {person.otherName} →
+              </a>
+            </>
+          )}
+        </section>
       </div>
-      <TintStrips />
+      <Line stop={stop} />
+      <dialog
+        aria-label="inside the cabin"
+        className="cabin paper"
+        ref={cabin}
+        onClose={() => setInside(false)}
+      >
+        <button type="button" onClick={() => cabin.current?.close()}>
+          ← back outside
+        </button>
+        {inside ? (
+          <ParticleRose
+            className="w-full"
+            intro
+            mode={previewing ? "art" : "rest"}
+            artFadeRef={artFadeRef}
+            artUrl={track?.thumb ?? null}
+          />
+        ) : null}
+        <p>{previewing ? track?.name : "( alive, technically )"}</p>
+      </dialog>
     </main>
+  );
+}
+
+function Workshop() {
+  const [fleet, setFleet] = useState<Fleet | null>(null);
+  useEffect(() => {
+    void getJson<Fleet>("/api/fleet").then(setFleet);
+  }, []);
+  const sum = fleet ? summarize(fleet) : null;
+  return (
+    <>
+      <h1>the workshop.</h1>
+      <p>
+        four machines.
+        <br />
+        {sum
+          ? `${sum.answering} of ${sum.services} services answering.`
+          : "mostly running."}
+      </p>
+      <Link className="depart" to="/status">
+        see the machines →
+      </Link>
+    </>
   );
 }
