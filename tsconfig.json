@@ -22,7 +22,7 @@
     "scripts/**/*.ts",
     "workers/**/*.ts",
     "vite.config.ts",
-    "worker-configuration.d.ts"
+    ".cloudflare/types"
   ],
   "exclude": ["node_modules", ".output"]
 }
