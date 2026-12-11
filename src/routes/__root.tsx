@@ -14,6 +14,7 @@ import { useBeacon } from "@/lib/use-stats";
 import geistMonoWoff2 from "../fonts/geist-mono-core.woff2?url";
 import instrumentWoff2 from "../fonts/instrument-serif-core.woff2?url";
 import appCss from "../styles.css?url";
+import anton from "@fontsource/anton/files/anton-latin-400-normal.woff2?url";
 
 const TRAILING_SLASH_RE = /(.)\/$/;
 
@@ -77,7 +78,7 @@ export const Route = createRootRoute({
       ],
       links: [
         { rel: "stylesheet", href: appCss },
-        ...(found ? [preloadFont(instrumentWoff2)] : []),
+        ...(found ? [preloadFont(anton), preloadFont(instrumentWoff2)] : []),
         preloadFont(geistMonoWoff2),
         { rel: "icon", href: "/favicon.ico" },
         { rel: "apple-touch-icon", href: "/image.png" },

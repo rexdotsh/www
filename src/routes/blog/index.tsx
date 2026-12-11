@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import BackLink from "@/components/back-link";
 import { LINKS } from "@/lib/content";
-import { pageMeta, preloadFont } from "@/lib/head";
+import { pageMeta, preloadFont, RSS_LINK } from "@/lib/head";
 import { PUBLISHED_META } from "@/lib/posts-meta";
 import newsreaderItalicWoff2 from "../../fonts/newsreader-italic-core.woff2?url";
 import bodyCss from "../../fonts-body.css?url";
@@ -29,13 +29,13 @@ export const Route = createFileRoute("/blog/")({
 function BlogIndex() {
   return (
     <main className="min-h-dvh paper px-7 py-14 font-serif-display text-ink md:py-24">
-      <div className="page-column mx-auto w-full max-w-xl">
+      <div className="page-column mx-auto w-full max-w-3xl">
         <BackLink className="rise font-mono text-muted text-xs" to="/">
-          home
+          track list
         </BackLink>
 
         <h1
-          className="rise mt-10 text-[clamp(2.4rem,7vw,3.2rem)] leading-none"
+          className="press-title rise mt-10"
           style={{ animationDelay: "80ms" }}
         >
           writing<span className="full-stop text-rose">.</span>
@@ -44,10 +44,12 @@ function BlogIndex() {
           className="rise mt-3 font-mono text-faint text-[11px] italic"
           style={{ animationDelay: "150ms" }}
         >
-          ( infrequent. long. )
+          <a href={RSS_LINK.href} className="text-rose not-italic">
+            rss feed →
+          </a>
         </p>
 
-        <ul className="post-list mt-14">
+        <ul className="post-list mt-14 border-t-2 border-ink">
           {PUBLISHED_META.map((post, index) => (
             <li
               className="rise"
@@ -55,7 +57,7 @@ function BlogIndex() {
               style={{ animationDelay: `${230 + index * 70}ms` }}
             >
               <Link
-                className="group block py-4"
+                className="group block py-7"
                 params={{ slug: post.slug }}
                 to="/blog/$slug"
               >
@@ -63,7 +65,7 @@ function BlogIndex() {
                   {post.dateLabel}
                 </span>
                 <span
-                  className="mt-1 block w-fit text-[clamp(1.4rem,4.5vw,1.8rem)] leading-tight transition-colors duration-200 group-hover:text-rose"
+                  className="mt-2 block w-fit text-[clamp(1.85rem,5vw,3.5rem)] leading-tight transition-colors duration-200 group-hover:text-rose"
                   style={{ viewTransitionName: `post-${post.slug}` }}
                 >
                   {post.title}
@@ -74,7 +76,7 @@ function BlogIndex() {
                     →
                   </span>
                 </span>
-                <span className="mt-1.5 block font-serif-body text-muted text-[15px] italic">
+                <span className="mt-2 block font-serif-body text-muted text-lg italic">
                   {post.description}
                 </span>
               </Link>
@@ -83,7 +85,7 @@ function BlogIndex() {
         </ul>
 
         <footer
-          className="rise mt-16 border-ink/10 border-t pt-6"
+          className="rise border-ink border-t pt-6"
           style={{ animationDelay: "360ms" }}
         >
           <a

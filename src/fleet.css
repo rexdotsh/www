@@ -1,5 +1,3 @@
-/* shared between /status and the homepage peek */
-
 /* Draws in left to right (a clip, not a dash: dashes and non-scaling
    strokes disagree under the stretched viewBox). */
 .spark {
@@ -41,16 +39,6 @@
   to {
     clip-path: inset(-4px -4px -4px -4px);
   }
-}
-
-.peek .spark {
-  animation: none;
-}
-
-.peek-trigger:hover .peek .spark,
-.peek-trigger:focus-within .peek .spark,
-.peek-trigger[data-peek-open] .peek .spark {
-  animation: spark-draw 800ms var(--ease-strong) 100ms forwards;
 }
 
 .spark-scrub {
@@ -164,20 +152,8 @@
   box-shadow: inset 0 0 0 1px var(--faint);
 }
 
-.fleet-peek-row {
-  display: grid;
-  grid-template-columns: 7px 4.2rem minmax(0, 1fr) 2.4rem;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.fleet-peek-row + .fleet-peek-row {
-  margin-top: 0.5rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .spark,
-  .peek-trigger:hover .peek .spark {
+  .spark {
     clip-path: none;
     animation: none;
   }
