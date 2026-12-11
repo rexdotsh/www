@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import BackLink from "@/components/back-link";
+import ChartBar from "@/components/chart-bar";
 import NotFoundPage from "@/components/not-found";
 import { PostBody } from "@/components/post-body";
 import { getIdentity } from "@/lib/content";
@@ -341,7 +342,8 @@ function PostPage() {
     <main className="min-h-dvh paper px-7 py-14 font-serif-display text-ink md:py-24">
       <ReadingProgress />
       <div className="page-column mx-auto w-full max-w-xl">
-        <header className="post-header">
+        <ChartBar />
+        <header className="post-header mt-7">
           <BackLink
             className="rise font-mono text-muted text-xs"
             ref={headerBackRef}

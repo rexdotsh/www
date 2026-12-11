@@ -43,16 +43,6 @@
   }
 }
 
-.peek .spark {
-  animation: none;
-}
-
-.peek-trigger:hover .peek .spark,
-.peek-trigger:focus-within .peek .spark,
-.peek-trigger[data-peek-open] .peek .spark {
-  animation: spark-draw 800ms var(--ease-strong) 100ms forwards;
-}
-
 .spark-scrub {
   position: relative;
   display: block;
@@ -176,8 +166,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spark,
-  .peek-trigger:hover .peek .spark {
+  .spark {
     clip-path: none;
     animation: none;
   }

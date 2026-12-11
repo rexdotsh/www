@@ -15,13 +15,13 @@ const REVEAL_MS = 550;
 const RIPPLE_MS = 900;
 const THEME_KEY = "theme";
 const THEME_COLORS: Record<Theme, string> = {
-  light: "#faf8f2",
-  dark: "#131315",
+  light: "#f7f2e6",
+  dark: "#091c23",
 };
 
 // Before first paint: the theme, its toolbar colour, and the sound setting the
 // labels below are picked by. React leaves the extra meta alone when hydrating.
-export const FIRST_PAINT_SCRIPT = `var d=document.documentElement,m=document.createElement("meta");try{if(localStorage.getItem("${THEME_KEY}")==="dark")d.dataset.theme="dark";if(localStorage.getItem("${SOUND_KEY}")==="off")d.dataset.sound="off"}catch(e){}m.name="theme-color";m.content=d.dataset.theme?"${THEME_COLORS.dark}":"${THEME_COLORS.light}";document.head.append(m)`;
+export const FIRST_PAINT_SCRIPT = `var d=document.documentElement,m=document.createElement("meta");try{if(localStorage.getItem("${THEME_KEY}")!=="light")d.dataset.theme="dark";if(localStorage.getItem("${SOUND_KEY}")==="off")d.dataset.sound="off"}catch(e){}m.name="theme-color";m.content=d.dataset.theme?"${THEME_COLORS.dark}":"${THEME_COLORS.light}";document.head.append(m)`;
 
 // iOS Safari re-samples its edge tint when a fixed element appears, which
 // makes it pick up a theme flip.
@@ -65,11 +65,7 @@ export default function CornerNotes() {
         delete document.documentElement.dataset.theme;
       }
       try {
-        if (next === "dark") {
-          localStorage.setItem(THEME_KEY, "dark");
-        } else {
-          localStorage.removeItem(THEME_KEY);
-        }
+        localStorage.setItem(THEME_KEY, next);
       } catch {
         // storage blocked (private mode); the theme lasts for this load
       }

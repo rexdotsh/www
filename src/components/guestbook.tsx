@@ -145,10 +145,9 @@ export default function Guestbook({ caption }: { caption: string }) {
         ref={lineRef}
         type="button"
       >
-        <span className="sr-only">guestbook: </span>
         <Caption caption={caption}>
           <span className="gb-corner">
-            {Math.max(1, stats.online)} here
+            guestbook · {Math.max(1, stats.online)} here
             {latest ? (
               <>
                 <span aria-hidden="true" className="text-faint">

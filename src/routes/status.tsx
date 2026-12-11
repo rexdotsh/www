@@ -8,7 +8,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import BackLink from "@/components/back-link";
+import ChartBar from "@/components/chart-bar";
 import {
   Gauge,
   Lamp,
@@ -166,13 +166,7 @@ function StatusPage() {
     <NowProvider initial={now}>
       <main className="min-h-dvh paper px-7 py-10 text-ink md:py-14">
         <div className="tty mx-auto w-full max-w-4xl">
-          <BackLink
-            className="rise text-muted text-xs"
-            style={rise(head())}
-            to="/"
-          >
-            home
-          </BackLink>
+          <ChartBar />
 
           <h1 className="mt-8 font-serif-display text-[clamp(2.4rem,7vw,3.2rem)] leading-none">
             the{" "}
