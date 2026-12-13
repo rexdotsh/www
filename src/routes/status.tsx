@@ -18,13 +18,12 @@ import {
   useTween,
 } from "@/components/fleet";
 import {
-  type Fleet,
+  fleetStatus,
+  type FleetStatus,
   fmtGb,
   fmtMb,
   fmtUptime,
-  type Host,
   pct,
-  summarize,
 } from "@/lib/fleet";
 import { pageMeta, preloadFont } from "@/lib/head";
 import { SCALE, sfx } from "@/lib/sfx";
@@ -38,7 +37,7 @@ const DESCRIPTION = "four machines and what they run.";
 // A server fn so client-side navigation doesn't pull cloudflare:workers into the browser bundle.
 const getFleet = createServerFn({ method: "GET" }).handler(async () => {
   const { fleetSnapshot } = await import("@/server/api");
-  return fleetSnapshot();
+  return fleetStatus(await fleetSnapshot());
 });
 
 export const Route = createFileRoute("/status")({
@@ -82,31 +81,14 @@ const ago = (then: number, now: number) => {
       : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 };
 
-const wobble = (f: Fleet): Fleet => ({
-  ...f,
-  measuredAt: Date.now() - 600,
-  hosts: f.hosts.map((h) => {
-    if (h.health !== "up") return h;
-    const cpu = Math.min(
-      99,
-      Math.max(1, h.cpu + Math.round((Math.random() - 0.5) * 9))
-    );
-    return {
-      ...h,
-      cpu,
-      cpuSpark: [...h.cpuSpark.slice(1), cpu],
-      lastSeen: Date.now() - 600,
-    };
-  }),
-});
-
-function useLiveFleet(initial: Fleet) {
+function useLiveFleet(initial: FleetStatus) {
   const [fleet, setFleet] = useState(initial);
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
-      if (initial.mock) return setFleet(wobble);
-      void getJson<Fleet>("/api/fleet").then((f) => f && setFleet(f));
+      void getJson<FleetStatus>("/api/fleet?view=status").then(
+        (f) => f && setFleet(f)
+      );
     };
     const tick = setInterval(refresh, TICK_MS);
     document.addEventListener("visibilitychange", refresh);
@@ -114,7 +96,7 @@ function useLiveFleet(initial: Fleet) {
       clearInterval(tick);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [initial.mock]);
+  }, []);
   return fleet;
 }
 
@@ -143,34 +125,19 @@ function Live({ children }: { children: (now: number) => ReactNode }) {
   return children(use(Now));
 }
 
-const stagger = (start: number, step: number) => {
-  let n = 0;
-  return () => {
-    const ms = start + n * step;
-    n += 1;
-    return ms;
-  };
-};
-
 const rise = (ms: number) => ({ animationDelay: `${ms}ms` });
 
 function StatusPage() {
   const { fleet: initial, now } = Route.useLoaderData();
   const fleet = useLiveFleet(initial);
-  const sum = summarize(fleet);
-  const head = stagger(0, 70);
-  const panels = stagger(320, 100);
-  const rows = stagger(780, 30);
+  const { hosts, services, answering } = fleet;
+  const off = hosts.filter((h) => h.health === "off");
 
   return (
     <NowProvider initial={now}>
       <main className="min-h-dvh paper px-7 py-10 text-ink md:py-14">
         <div className="tty mx-auto w-full max-w-4xl">
-          <BackLink
-            className="rise text-muted text-xs"
-            style={rise(head())}
-            to="/"
-          >
+          <BackLink className="rise text-muted text-xs" style={rise(0)} to="/">
             home
           </BackLink>
 
@@ -185,37 +152,34 @@ function StatusPage() {
             <span className="full-stop text-rose">.</span>
           </h1>
 
-          <p className="lead rise mt-2" style={rise(head())}>
-            {words(sum.hosts)} machines, {words(sum.services)} services,{" "}
-            {sum.answering === sum.services
+          <p className="lead rise mt-2" style={rise(70)}>
+            {words(hosts.length)} machines, {words(services)} services,{" "}
+            {answering === services
               ? "all answering."
-              : sum.answering === 0
+              : answering === 0
                 ? "none answering."
-                : `${words(sum.answering)} answering.`}
-            {sum.off.length > 0 ? (
+                : `${words(answering)} answering.`}
+            {off.length > 0 ? (
               <span className="text-muted">
                 {" "}
-                {sum.off.map((h) => h.id).join(", ")}{" "}
-                {sum.off.length === 1 ? "is" : "are"} off, as usual.
+                {off.map((h) => h.id).join(", ")}{" "}
+                {off.length === 1 ? "is" : "are"} off, as usual.
               </span>
             ) : null}
           </p>
 
           <div className="panels mt-10 grid gap-x-6 gap-y-7 lg:grid-cols-2">
-            {fleet.hosts.map((host, i) => (
+            {hosts.map((host, i) => (
               <Panel
-                delay={panels()}
+                delay={320 + i * 100}
                 host={host}
                 key={host.id}
                 note={SCALE[i]}
-                services={
-                  fleet.services.filter((s) => s.host === host.id).length
-                }
               />
             ))}
           </div>
 
-          <footer className="rise mt-10 text-faint" style={rise(rows())}>
+          <footer className="rise mt-10 text-faint" style={rise(780)}>
             <p>
               {fleet.measuredAt ? (
                 <>
@@ -236,13 +200,12 @@ function Panel({
   delay,
   host,
   note,
-  services,
 }: {
   delay: number;
-  host: Host;
+  host: FleetStatus["hosts"][number];
   note: number;
-  services: number;
 }) {
+  const { services } = host;
   const off = host.health === "off";
   const quiet = off || host.health === "down";
   const [os, ...spec] = host.spec.split(" · ");
@@ -312,7 +275,7 @@ function Panel({
 
       <p className="panel-beat mt-4">
         <span className="k">heartbeat</span>
-        <Strip cells={host.beats.slice(-30)} delay={delay + 300} />
+        <Strip cells={host.beats} delay={delay + 300} />
         <span className="v">
           {quiet ? (
             host.health

@@ -165,12 +165,10 @@ export interface Sample {
 export interface Fleet {
   hosts: Host[];
   measuredAt: number;
-  mock?: boolean;
   services: Service[];
 }
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+export type PeekHost = Pick<Host, "id" | "cpu" | "cpuSpark" | "health">;
 
 export const fmtGb = (gb: number) =>
   gb >= 1024
@@ -191,15 +189,21 @@ export const fmtUptime = (since: number, now = Date.now()) => {
 export const pct = (used: number, total: number) =>
   total ? Math.round((used / total) * 100) : 0;
 
-export const summarize = (fleet: Fleet) => {
-  const listed = fleet.services.filter((s) => s.health !== "off");
+export const fleetStatus = ({ hosts, services, measuredAt }: Fleet) => {
+  const listed = services.filter((s) => s.health !== "off");
   return {
-    hosts: fleet.hosts.length,
-    off: fleet.hosts.filter((h) => h.health === "off"),
+    measuredAt,
+    hosts: hosts.map((host) => ({
+      ...host,
+      beats: host.beats.slice(-30),
+      services: services.filter((s) => s.host === host.id).length,
+    })),
     services: listed.length,
     answering: listed.filter((s) => s.health === "up").length,
   };
 };
+
+export type FleetStatus = ReturnType<typeof fleetStatus>;
 
 export const hmac = async (key: string, message: string) => {
   const enc = new TextEncoder();
@@ -218,116 +222,3 @@ export const hmac = async (key: string, message: string) => {
 
 export const hostKey = (secret: string, host: string) =>
   hmac(secret, `fleet:${host}`);
-
-// Seeded so SSR and the client draw the same line.
-const wobble = (seed: number, base: number, spread: number) => {
-  let s = seed;
-  let v = base;
-  return Array.from({ length: 48 }, () => {
-    s = (s * 48_271) % 2_147_483_647;
-    v = Math.min(
-      100,
-      Math.max(0, v * 0.92 + base * 0.08 + (s / 2_147_483_647 - 0.5) * spread)
-    );
-    return Math.round(v);
-  });
-};
-
-const fill = <T>(n: number, v: T) => new Array<T>(n).fill(v);
-
-const mockHost = (
-  id: string,
-  now: number,
-  h: Omit<Host, "id" | "role" | "health" | "lastSeen" | "beats">
-): Host => ({
-  id,
-  ...HOSTS[id],
-  health: "up",
-  lastSeen: now - 10_000,
-  beats: fill(90, "up"),
-  ...h,
-});
-
-const MOCK_MEM: Record<string, number> = {
-  plex: 244,
-  seerr: 194,
-  "the arrs": 329,
-  infinidysk: 864,
-  autoscan: 17,
-  byparr: 287,
-  copyparty: 10,
-  orchid: 104,
-  "the bot": 27,
-  kleis: 215,
-  hedgedoc: 180,
-  wastebin: 61,
-  zipline: 161,
-  minio: 346,
-  faux: 12,
-  sakura: 20,
-  hass: 62,
-};
-
-export const mockFleet = (now = Date.now()): Fleet => ({
-  mock: true,
-  measuredAt: now - 12_000,
-  hosts: [
-    mockHost("media", now, {
-      spec: `ubuntu 24.04 · 4 vcpu · 6 gb · ${HOSTS.media.spec}`,
-      cpu: 11,
-      cpuSpark: wobble(11, 11, 10),
-      memUsed: 2425,
-      memTotal: 5925,
-      diskUsed: 78,
-      diskTotal: 99,
-      load: [0.79, 0.93, 1.0],
-      upSince: now - 36 * DAY - 18 * HOUR,
-      containers: 17,
-    }),
-    mockHost("misc", now, {
-      spec: `ubuntu 22.04 · 2 vcpu · 12 gb · ${HOSTS.misc.spec}`,
-      cpu: 5,
-      cpuSpark: wobble(21, 5, 5),
-      memUsed: 7347,
-      memTotal: 11_932,
-      diskUsed: 42,
-      diskTotal: 192,
-      load: [0.18, 0.17, 0.16],
-      upSince: now - 48 * DAY - 45 * 60_000,
-      containers: 12,
-    }),
-    mockHost("home", now, {
-      spec: `ubuntu 24.04 · 6 cores · 8 gb · ${HOSTS.home.spec}`,
-      cpu: 38,
-      cpuSpark: wobble(41, 35, 30),
-      memUsed: 2305,
-      memTotal: 7888,
-      diskUsed: 99,
-      diskTotal: 107,
-      load: [3.71, 7.67, 6.02],
-      upSince: now - 10 * DAY - HOUR,
-      containers: 6,
-    }),
-    mockHost("work", now, {
-      spec: `ubuntu 24.04 · 4 vcpu · 8 gb · ${HOSTS.work.spec}`,
-      cpu: 3,
-      cpuSpark: wobble(31, 3, 4),
-      memUsed: 3470,
-      memTotal: 7751,
-      diskUsed: 28,
-      diskTotal: 150,
-      load: [0.49, 0.47, 0.4],
-      upSince: now - 314 * DAY - 21 * HOUR,
-      containers: 23,
-    }),
-  ],
-  services: SERVICES.map((s) => ({
-    id: s.id,
-    blurb: s.blurb,
-    host: s.host,
-    health: "up",
-    mem: MOCK_MEM[s.id] ?? 64,
-    strip: fill(90, "up"),
-    uptime30: 100,
-  })),
-});
