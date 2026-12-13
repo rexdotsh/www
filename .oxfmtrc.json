@@ -12,7 +12,7 @@
   "ignorePatterns": [
     "bun.lock",
     "src/routeTree.gen.ts",
-    "worker-configuration.d.ts",
+    ".cloudflare",
     ".output",
     "agent",
     "**/*.md",

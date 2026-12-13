@@ -17,7 +17,7 @@
     "lint:fix": "oxlint --fix && oxfmt",
     "og:gen": "bun scripts/generate-og.ts",
     "preview": "vite preview",
-    "typecheck": "cf workers types --include-runtime=false && tsc --noEmit"
+    "typecheck": "bun run cf-typegen && tsc --noEmit"
   },
   "dependencies": {
     "@tanstack/react-router": "^1.170.46",

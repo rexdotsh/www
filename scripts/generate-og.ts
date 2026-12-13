@@ -1,18 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import monoWoff from "@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff" with { type: "file" };
 import serifItalicWoff from "@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff" with { type: "file" };
 import serifWoff from "@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff" with { type: "file" };
 import optimise from "@jsquash/oxipng/optimise";
 import { Resvg } from "@resvg/resvg-js";
+import { createElement, type CSSProperties, type ReactNode } from "react";
 import satori from "satori";
 import { ASCII_ROSE } from "../src/lib/ascii-rose";
 import { HOSTS } from "../src/lib/fleet";
 import { PUBLISHED_META } from "../src/lib/posts-meta";
 
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const PUBLIC_DIR = path.resolve(SCRIPT_DIR, "..", "public");
+const PUBLIC_DIR = path.resolve(import.meta.dir, "../public");
 const OUT_DIR = path.join(PUBLIC_DIR, "og");
 
 const WIDTH = 1200;
@@ -29,26 +28,10 @@ const ROSE = "#b3123a";
 const MUTED = "#847c6c";
 const FAINT = "#a29a89";
 
-type Style = Record<string, string | number>;
+const el = (type: "div" | "span", style: CSSProperties, children?: ReactNode) =>
+  createElement(type, { style }, children);
 
-interface Node {
-  props: {
-    style?: Style;
-    children?: Node | Node[] | string;
-  };
-  type: string;
-}
-
-const el = (
-  type: string,
-  style: Style,
-  children?: Node | Node[] | string
-): Node => ({
-  type,
-  props: { style, children },
-});
-
-const page = (style: Style, children: Node[]): Node =>
+const page = (style: CSSProperties, children: ReactNode) =>
   el(
     "div",
     {
@@ -61,7 +44,7 @@ const page = (style: Style, children: Node[]): Node =>
     children
   );
 
-const rose = (fontSize: number, style: Style): Node =>
+const rose = (fontSize: number, style: CSSProperties) =>
   el(
     "div",
     {
@@ -82,14 +65,13 @@ const mono = (
   text: string,
   color: string,
   fontSize: number,
-  style: Style = {}
-): Node =>
-  el("div", { fontFamily: "Geist Mono", fontSize, color, ...style }, text);
+  style: CSSProperties = {}
+) => el("div", { fontFamily: "Geist Mono", fontSize, color, ...style }, text);
 
-const label = (text: string): Node =>
+const label = (text: string) =>
   mono(text, FAINT, 20, { letterSpacing: 7, textTransform: "uppercase" });
 
-const headline = (text: string, fontSize: number, style: Style = {}): Node =>
+const headline = (text: string, fontSize: number, style: CSSProperties = {}) =>
   el(
     "div",
     {
@@ -103,7 +85,7 @@ const headline = (text: string, fontSize: number, style: Style = {}): Node =>
     [el("span", {}, text), el("span", { color: ROSE }, ".")]
   );
 
-const siteCard = (name: string, domain: string): Node =>
+const siteCard = (name: string, domain: string) =>
   page({ position: "relative", overflow: "hidden" }, [
     rose(30, { position: "absolute", right: -170, bottom: -140 }),
     el(
@@ -136,7 +118,7 @@ const siteCard = (name: string, domain: string): Node =>
     ),
   ]);
 
-const card = (title: string, metaLine: string, kicker = "writing"): Node =>
+const card = (title: string, metaLine: string, kicker = "writing") =>
   page({ flexDirection: "row", alignItems: "center", padding: "64px 72px" }, [
     el(
       "div",
@@ -157,7 +139,7 @@ const card = (title: string, metaLine: string, kicker = "writing"): Node =>
     rose(13, { color: "#ce2955" }),
   ]);
 
-const workshopCard = (): Node =>
+const workshopCard = () =>
   page(
     {
       flexDirection: "column",
@@ -200,28 +182,13 @@ const workshopCard = (): Node =>
   );
 
 const fonts = [
-  {
-    name: "Instrument Serif",
-    data: fs.readFileSync(serifWoff),
-    style: "normal" as const,
-    weight: 400 as const,
-  },
-  {
-    name: "Instrument Serif Italic",
-    data: fs.readFileSync(serifItalicWoff),
-    style: "normal" as const,
-    weight: 400 as const,
-  },
-  {
-    name: "Geist Mono",
-    data: fs.readFileSync(monoWoff),
-    style: "normal" as const,
-    weight: 400 as const,
-  },
-];
+  ["Instrument Serif", serifWoff],
+  ["Instrument Serif Italic", serifItalicWoff],
+  ["Geist Mono", monoWoff],
+].map(([name, path]) => ({ name, data: fs.readFileSync(path) }));
 
-const render = async (node: Node, file: string) => {
-  const svg = await satori(node as unknown as Parameters<typeof satori>[0], {
+const render = async (node: ReactNode, file: string) => {
+  const svg = await satori(node, {
     width: WIDTH,
     height: HEIGHT,
     fonts,

@@ -82,10 +82,5 @@
     "typescript/no-unsafe-type-assertion": "off",
     "typescript/no-unnecessary-type-parameters": "off"
   },
-  "ignorePatterns": [
-    "src/routeTree.gen.ts",
-    "worker-configuration.d.ts",
-    ".output",
-    "agent"
-  ]
+  "ignorePatterns": ["src/routeTree.gen.ts", ".cloudflare", ".output", "agent"]
 }

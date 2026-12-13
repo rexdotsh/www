@@ -21,6 +21,7 @@
     "src/**/*.tsx",
     "scripts/**/*.ts",
     "workers/**/*.ts",
+    "cloudflare.config.ts",
     "vite.config.ts",
     ".cloudflare/types"
   ],

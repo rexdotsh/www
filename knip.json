@@ -1,4 +1,4 @@
 {
-  "entry": ["workers/room/index.ts"],
-  "ignoreDependencies": ["cloudflare"]
+  "entry": ["cloudflare.config.ts", "workers/room/cloudflare.config.ts"],
+  "ignoreBinaries": ["uv"]
 }
