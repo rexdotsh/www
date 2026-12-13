@@ -1,22 +1,36 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { NowPlaying } from "@/lib/spotify";
 
 const POLL_INTERVAL = 60_000;
 
 export function useNowPlaying() {
   const [track, setTrack] = useState<NowPlaying | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{
+    id: string;
+    url: string | null;
+  } | null>(null);
+
+  const loadPreview = useEffectEvent(
+    async (id: string, signal: AbortSignal) => {
+      if (id === preview?.id) return;
+      const response = await fetch(`/api/spotify/preview/${id}`, { signal });
+      // A missing clip is final. Retry server or network failures on the next poll.
+      if (response.status >= 500) return;
+      const data = response.ok ? await response.json<{ url: string }>() : null;
+      setPreview({ id, url: data?.url ?? null });
+    }
+  );
 
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout> | undefined;
-    let previewId: string | undefined;
     let polling = false;
     let lastPollAt = 0;
-    const abortController = new AbortController();
+    const controller = new AbortController();
+    const { signal } = controller;
 
     const schedule = (delay: number) => {
       clearTimeout(timeout);
-      if (!abortController.signal.aborted && !document.hidden) {
+      if (!signal.aborted && !document.hidden) {
         timeout = setTimeout(poll, delay);
       }
     };
@@ -28,9 +42,7 @@ export function useNowPlaying() {
       polling = true;
       lastPollAt = Date.now();
       try {
-        const response = await fetch("/api/spotify/playing", {
-          signal: abortController.signal,
-        });
+        const response = await fetch("/api/spotify/playing", { signal });
         if (response.ok) {
           const data = await response.json<NowPlaying | null>();
           setTrack((current) =>
@@ -38,20 +50,7 @@ export function useNowPlaying() {
               ? current
               : data
           );
-          if (data && data.id !== previewId) {
-            setPreviewUrl(null);
-            const preview = await fetch(`/api/spotify/preview/${data.id}`, {
-              signal: abortController.signal,
-            });
-            // 4xx means no preview exists; 5xx and throws stay unresolved to retry.
-            if (preview.ok) {
-              const { url } = await preview.json<{ url?: string }>();
-              previewId = data.id;
-              setPreviewUrl(url ?? null);
-            } else if (preview.status < 500) {
-              previewId = data.id;
-            }
-          }
+          if (data) await loadPreview(data.id, signal);
         }
       } catch {
         // Retry on the next poll.
@@ -61,21 +60,20 @@ export function useNowPlaying() {
       schedule(POLL_INTERVAL);
     };
 
-    const onVisibility = () => {
-      clearTimeout(timeout);
-      if (!document.hidden) {
-        schedule(Math.max(0, POLL_INTERVAL - (Date.now() - lastPollAt)));
-      }
-    };
+    const onVisibility = () =>
+      schedule(Math.max(0, POLL_INTERVAL - (Date.now() - lastPollAt)));
     document.addEventListener("visibilitychange", onVisibility);
 
     void poll();
     return () => {
-      abortController.abort();
+      controller.abort();
       clearTimeout(timeout);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
-  return { track, previewUrl };
+  return {
+    track,
+    previewUrl: preview && preview.id === track?.id ? preview.url : null,
+  };
 }

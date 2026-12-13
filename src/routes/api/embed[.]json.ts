@@ -3,7 +3,6 @@ import { homeEmbed, postEmbed } from "@/lib/discord-embed";
 import { getPost } from "@/lib/posts";
 import { resolveSiteInfo } from "@/lib/site";
 import { getNowPlaying } from "@/lib/spotify";
-import { getAccessToken } from "@/lib/spotify-auth";
 import { ogImageUrl } from "@/lib/utils";
 import { notAllowed } from "@/server/api";
 
@@ -28,10 +27,9 @@ export const Route = createFileRoute("/api/embed.json")({
             }
           );
         }
-        const signal = AbortSignal.timeout(2500);
-        const track = await getAccessToken(signal)
-          .then((token) => getNowPlaying(token, signal))
-          .catch(() => null);
+        const track = await getNowPlaying(AbortSignal.timeout(2500)).catch(
+          () => null
+        );
         return Response.json(homeEmbed(baseUrl, hostname, track), {
           headers: {
             "Cache-Control": "public, max-age=30",

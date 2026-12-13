@@ -2,230 +2,180 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { NowPlaying } from "@/lib/spotify";
 import { isTouch } from "@/lib/utils";
 
-const FADE_STEP_MS = 30;
-const VOLUME = 0.5;
-const VOLUME_TOUCH = 0.28;
-
-// Route preview volume through one shared gain context on iOS.
-let context: AudioContext | null = null;
-
-const getContext = () => {
-  if (typeof AudioContext === "undefined") {
-    return null;
-  }
-  context ??= new AudioContext();
-  return context;
-};
-
-interface Graph {
-  gain: GainNode;
-  source: MediaElementAudioSourceNode;
-}
+// iOS ignores media element volume. Share one context across previews.
+let context: AudioContext | undefined;
 
 interface Preview {
   track: NowPlaying;
   url: string;
 }
 
-const clamp = (level: number) => Math.min(1, Math.max(0, level));
+interface Player {
+  play: () => void;
+  stop: () => void;
+  warm: () => void;
+}
 
-// While a preview plays, its track stays put even if the next poll moves on.
+// A playing preview keeps its track even if the next poll moves on.
 export function usePreview(live: {
   previewUrl: string | null;
   track: NowPlaying | null;
 }) {
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const player = useRef<Player | null>(null);
+  const artFadeRef = useRef(0);
   const track = preview?.track ?? live.track;
   const url = preview?.url ?? live.previewUrl;
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const graphRef = useRef<Graph | null>(null);
-  const plainRef = useRef(false);
-  const levelRef = useRef(0);
-  const fadeRef = useRef<ReturnType<typeof setInterval>>(undefined);
-  const artFadeRef = useRef(0);
-  const fadedOutRef = useRef(false);
-  const volumeRef = useRef(VOLUME);
-  const [isPlaying, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
-
-  const end = useCallback(() => {
-    artFadeRef.current = 0;
-    setPreview(null);
-  }, []);
 
   useEffect(() => {
-    if (!url) {
-      return;
-    }
+    if (!url) return;
     const audio = new Audio();
     audio.crossOrigin = "anonymous";
-    // Most visitors never press play; `warm` starts buffering on intent.
     audio.preload = "none";
     audio.volume = 0;
     audio.src = url;
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
-    const onMetadata = () =>
-      setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
-    // Retry without CORS if the gain graph cannot read the media.
-    const onError = () => {
-      if (plainRef.current || graphRef.current) {
-        end();
-        return;
-      }
-      plainRef.current = true;
-      audio.crossOrigin = null;
-      audio.src = url;
-      audio.load();
+
+    let source: MediaElementAudioSourceNode | undefined;
+    let gain: GainNode | undefined;
+    let fadeTimer: ReturnType<typeof setInterval>;
+    let progressTimer: ReturnType<typeof setInterval>;
+    let volume = 0;
+    let fadingOut = false;
+    let attempt = 0;
+
+    const fade = (from: number, to: number, ms: number) => {
+      clearInterval(fadeTimer);
+      const start = performance.now();
+      const update = () => {
+        const t = Math.min(1, (performance.now() - start) / ms);
+        const level = from + (to - from) * t;
+        if (gain) gain.gain.value = level;
+        else audio.volume = level;
+        if (t === 1) clearInterval(fadeTimer);
+      };
+      update();
+      fadeTimer = setInterval(update, 30);
     };
-    audio.addEventListener("play", onPlay);
-    audio.addEventListener("pause", onPause);
-    audio.addEventListener("ended", end);
-    audio.addEventListener("loadedmetadata", onMetadata);
-    audio.addEventListener("error", onError);
-    audioRef.current = audio;
-    plainRef.current = false;
-    levelRef.current = 0;
-    setPlaying(false);
-    setDuration(0);
-    return () => {
-      clearInterval(fadeRef.current);
+
+    const pause = () => {
+      clearInterval(progressTimer);
+      setPlaying(false);
+    };
+    const stop = () => {
+      attempt += 1;
+      clearInterval(fadeTimer);
       audio.pause();
-      audio.removeEventListener("play", onPlay);
-      audio.removeEventListener("pause", onPause);
-      audio.removeEventListener("ended", end);
-      audio.removeEventListener("loadedmetadata", onMetadata);
-      audio.removeEventListener("error", onError);
-      graphRef.current?.source.disconnect();
-      graphRef.current?.gain.disconnect();
-      graphRef.current = null;
-      audio.removeAttribute("src");
-      audio.load();
-      audioRef.current = null;
+      pause();
+      artFadeRef.current = 0;
+      setPreview(null);
     };
-  }, [url, end]);
 
-  const applyLevel = useCallback((level: number) => {
-    const next = clamp(level);
-    levelRef.current = next;
-    const audio = audioRef.current;
-    if (!audio) {
-      return;
-    }
-    const graph = graphRef.current;
-    if (graph) {
-      graph.gain.gain.value = next;
-      audio.volume = 1;
-    } else {
-      audio.volume = next;
-    }
-  }, []);
-
-  const fade = useCallback(
-    (from: number, to: number, ms: number) => {
-      if (!audioRef.current) {
-        return;
-      }
-      clearInterval(fadeRef.current);
-      const startedAt = performance.now();
-      applyLevel(from);
-      fadeRef.current = setInterval(() => {
-        const u = Math.min(1, (performance.now() - startedAt) / ms);
-        applyLevel(from + (to - from) * u);
-        if (u >= 1) {
-          clearInterval(fadeRef.current);
-        }
-      }, FADE_STEP_MS);
-    },
-    [applyLevel]
-  );
-
-  const play = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) {
-      return;
-    }
-    if (!(graphRef.current || plainRef.current)) {
-      const ctx = getContext();
-      if (ctx) {
+    const play = () => {
+      if (!source && audio.crossOrigin && typeof AudioContext !== "undefined") {
         try {
-          const source = ctx.createMediaElementSource(audio);
-          const gain = ctx.createGain();
-          gain.gain.value = levelRef.current;
-          source.connect(gain);
-          gain.connect(ctx.destination);
-          graphRef.current = { gain, source };
+          context ??= new AudioContext();
+          const node = context.createGain();
+          source = context.createMediaElementSource(audio);
+          source.connect(node).connect(context.destination);
+          gain = node;
           audio.volume = 1;
         } catch {
-          // Keep native playback if graph setup fails.
+          // Keep native playback when Web Audio isn't available.
         }
       }
-    }
-    if (graphRef.current && context?.state !== "running") {
-      context?.resume().catch(() => undefined);
-    }
-    audio.play().catch(end);
-  }, [end]);
-
-  const warm = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.preload = "auto";
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isPlaying) {
-      return;
-    }
-    const interval = setInterval(() => {
-      const total = duration || 30;
-      const position = audioRef.current?.currentTime ?? 0;
-      artFadeRef.current = Math.min(1, position / total);
-      if (total - position < 6 && !fadedOutRef.current) {
-        fadedOutRef.current = true;
-        fade(volumeRef.current, 0, 5500);
+      if (gain && context?.state !== "running") {
+        context?.resume().catch(() => undefined);
       }
-    }, 250);
-    return () => clearInterval(interval);
-  }, [isPlaying, duration, fade]);
-
-  useEffect(() => {
-    if (!(isPlaying && track)) {
-      return;
-    }
-    const previous = document.title;
-    const playing = `♫ ${track.name} · ${track.artist}`;
-    document.title = playing;
-    return () => {
-      if (document.title === playing) {
-        document.title = previous;
-      }
+      volume = isTouch() ? 0.28 : 0.5;
+      fadingOut = false;
+      fade(0, volume, 2000);
+      attempt += 1;
+      const current = attempt;
+      audio.play().catch(() => {
+        if (current === attempt) stop();
+      });
     };
-  }, [isPlaying, track]);
 
+    const events = new AbortController();
+    const { signal } = events;
+    audio.addEventListener(
+      "play",
+      () => {
+        setPlaying(true);
+        clearInterval(progressTimer);
+        progressTimer = setInterval(() => {
+          const total =
+            Number.isFinite(audio.duration) && audio.duration > 0
+              ? audio.duration
+              : 30;
+          artFadeRef.current = Math.min(1, audio.currentTime / total);
+          if (!fadingOut && total - audio.currentTime < 6) {
+            fadingOut = true;
+            fade(volume, 0, 5500);
+          }
+        }, 250);
+      },
+      { signal }
+    );
+    audio.addEventListener("pause", pause, { signal });
+    audio.addEventListener("ended", stop, { signal });
+    audio.addEventListener(
+      "error",
+      () => {
+        // A failed preload can still work without CORS on the native path.
+        if (!audio.crossOrigin || source) return stop();
+        audio.crossOrigin = null;
+        audio.src = url;
+        audio.load();
+      },
+      { signal }
+    );
+
+    player.current = {
+      play,
+      stop,
+      warm: () => {
+        audio.preload = "auto";
+      },
+    };
+    return () => {
+      attempt += 1;
+      events.abort();
+      clearInterval(fadeTimer);
+      clearInterval(progressTimer);
+      audio.pause();
+      source?.disconnect();
+      gain?.disconnect();
+      audio.removeAttribute("src");
+      audio.load();
+      player.current = null;
+    };
+  }, [url]);
+
+  useEffect(() => {
+    if (!playing || !track) return;
+    const previous = document.title;
+    const title = `♫ ${track.name} · ${track.artist}`;
+    document.title = title;
+    return () => {
+      if (document.title === title) document.title = previous;
+    };
+  }, [playing, track]);
+
+  const warm = useCallback(() => player.current?.warm(), []);
   const toggle = useCallback(() => {
-    if (preview) {
-      clearInterval(fadeRef.current);
-      audioRef.current?.pause();
-      end();
-      return;
+    if (!player.current) return;
+    if (preview) return player.current.stop();
+    if (track && url) {
+      setPreview({ track, url });
+      player.current.play();
     }
-    if (!(live.track && live.previewUrl)) {
-      return;
-    }
-    fadedOutRef.current = false;
-    volumeRef.current = isTouch() ? VOLUME_TOUCH : VOLUME;
-    artFadeRef.current = 0;
-    setPreview({ track: live.track, url: live.previewUrl });
-    clearInterval(fadeRef.current);
-    applyLevel(0);
-    play();
-    fade(0, volumeRef.current, 2000);
-  }, [preview, live.track, live.previewUrl, end, applyLevel, play, fade]);
+  }, [preview, track, url]);
 
   return {
     artFadeRef,
-    previewing: preview !== null,
+    previewing: !!preview,
     previewUrl: url,
     toggle,
     track,
