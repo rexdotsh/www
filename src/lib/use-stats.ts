@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { BeaconEvent, SiteStats } from "@/lib/stats";
 import { getJson, whenIdle } from "@/lib/utils";
 
@@ -29,10 +29,7 @@ export const visitor = () => {
 
 export const beacon = (payload: BeaconEvent) => {
   const body = JSON.stringify({ ...payload, visitor: visitor() });
-  if ("sendBeacon" in navigator) {
-    navigator.sendBeacon("/api/beacon", body);
-    return;
-  }
+  if (navigator.sendBeacon?.("/api/beacon", body)) return;
   fetch("/api/beacon", { method: "POST", body, keepalive: true }).catch(
     () => undefined
   );
@@ -90,30 +87,42 @@ export function useBeacon(path: string) {
 const REFRESH_MS = 60_000;
 
 let cache: SiteStats | null = null;
+const listeners = new Set<() => void>();
+let cancelIdle: () => void;
 let timer: ReturnType<typeof setInterval> | undefined;
-const listeners = new Set<(stats: SiteStats) => void>();
 
 const publish = (stats: SiteStats) => {
   cache = stats;
   for (const listener of listeners) {
-    listener(stats);
+    listener();
   }
 };
 
-const load = () =>
-  getJson<SiteStats>("/api/stats").then((stats) => stats && publish(stats));
+async function load() {
+  const previous = cache;
+  const stats = await getJson<SiteStats>("/api/stats");
+  // A signature may have landed while this request was in flight.
+  if (stats && cache === previous) publish(stats);
+}
 
-const start = () => {
-  if (timer) {
-    return;
-  }
-  void load();
-  timer = setInterval(() => {
-    if (document.visibilityState === "visible") {
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    cancelIdle = whenIdle(() => {
       void load();
+      timer = setInterval(() => {
+        if (!document.hidden) void load();
+      }, REFRESH_MS);
+    });
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) {
+      cancelIdle();
+      clearInterval(timer);
     }
-  }, REFRESH_MS);
-};
+  };
+}
 
 export const patchStats = (patch: (stats: SiteStats) => SiteStats) => {
   if (cache) {
@@ -121,25 +130,9 @@ export const patchStats = (patch: (stats: SiteStats) => SiteStats) => {
   }
 };
 
-export function useSiteStats() {
-  const [stats, setStats] = useState<SiteStats | null>(cache);
-
-  useEffect(() => {
-    listeners.add(setStats);
-    if (cache) {
-      setStats(cache);
-    }
-    const cancel = whenIdle(start);
-
-    return () => {
-      listeners.delete(setStats);
-      cancel();
-      if (listeners.size === 0) {
-        clearInterval(timer);
-        timer = undefined;
-      }
-    };
-  }, []);
-
-  return stats;
-}
+export const useSiteStats = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => cache,
+    () => null
+  );

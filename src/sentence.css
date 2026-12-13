@@ -38,10 +38,6 @@
     text-decoration-thickness 320ms var(--ease-strong);
 }
 
-.peek-trigger[data-peek-open] .sentence-link {
-  text-decoration-thickness: 0.065em;
-}
-
 @media (hover: hover) {
   .sentence-link:hover {
     text-decoration-thickness: 0.065em;
@@ -50,6 +46,7 @@
 
 /* Above the tap-catcher, so the second tap on an armed word follows the link. */
 .peek-trigger[data-peek-open] .sentence-link {
+  text-decoration-thickness: 0.065em;
   position: relative;
   z-index: 31;
 }
@@ -76,6 +73,9 @@
 /* --peek-x shifts a card that would cross the viewport edge; the connector
    and transform origin stay on the word. */
 .peek {
+  --peek-in:
+    transform 280ms var(--ease-spring), opacity 160ms var(--ease-strong),
+    visibility 0s;
   position: absolute;
   bottom: 100%;
   padding-bottom: 0.6rem;
@@ -270,10 +270,7 @@
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transition:
-    transform 280ms var(--ease-spring),
-    opacity 160ms var(--ease-strong),
-    visibility 0s;
+  transition: var(--peek-in);
 }
 
 .peek-trigger[data-peek-open] .peek::after {
@@ -315,32 +312,25 @@
 @media (hover: hover) and (pointer: fine) and (min-width: 768px) {
   /* A blurred word gets its own layer, which would lift the next line over the
      open link's bottom edge and take the hover back, on and off. */
-  .peek-trigger:not([data-peek-closed]):hover,
-  .peek-trigger:not([data-peek-closed]):has(:focus-visible) {
+  .peek-trigger:not([data-peek-closed]):is(:hover, :has(:focus-visible)) {
     z-index: 40;
-  }
 
-  .peek-trigger:not([data-peek-closed]):hover .peek,
-  .peek-trigger:not([data-peek-closed]):has(:focus-visible) .peek {
-    transform: translateX(-50%);
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transition:
-      transform 280ms var(--ease-spring),
-      opacity 160ms var(--ease-strong),
-      visibility 0s;
-  }
+    .peek {
+      transform: translateX(-50%);
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: var(--peek-in);
+    }
 
-  .peek-trigger:not([data-peek-closed]):hover .peek::after,
-  .peek-trigger:not([data-peek-closed]):has(:focus-visible) .peek::after {
-    transform: scaleY(1);
-  }
+    .peek::after {
+      transform: scaleY(1);
+    }
 
-  .peek-trigger:not([data-peek-closed]):hover .peek-card > *,
-  .peek-trigger:not([data-peek-closed]):has(:focus-visible) .peek-card > * {
-    opacity: 1;
-    translate: 0 0;
+    .peek-card > * {
+      opacity: 1;
+      translate: 0 0;
+    }
   }
 }
 
@@ -414,8 +404,17 @@
   animation: wave-p5 2s linear infinite;
 }
 
+@media (width < 48rem) and (orientation: portrait) {
+  .rose-lift {
+    translate: var(--lift, none);
+  }
+}
+
 @media (max-width: 767px) {
   .peek {
+    --peek-in:
+      transform 420ms var(--ease-strong), opacity 240ms var(--ease-strong),
+      visibility 0s;
     position: fixed;
     bottom: var(--sheet-bottom);
     left: 50%;
@@ -426,14 +425,6 @@
       transform 240ms var(--ease-strong),
       opacity 180ms var(--ease-strong),
       visibility 0s 240ms;
-  }
-
-  .peek-trigger[data-peek-open] .peek {
-    transform: translateX(-50%);
-    transition:
-      transform 420ms var(--ease-strong),
-      opacity 240ms var(--ease-strong),
-      visibility 0s;
   }
 
   .peek::after {
