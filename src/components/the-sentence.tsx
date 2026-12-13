@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import {
-  Fragment,
   memo,
   type MouseEvent,
   type PointerEvent,
@@ -111,107 +110,95 @@ export const TheSentence = memo(function TheSentence({
     </span>
   );
 
-  const w = (text: string): ReactNode =>
+  const words = (text: string) =>
     text
       .split(/(\s+)/)
       .map((token, index) =>
         /^\s*$/.test(token) ? token : word(token, `${token}-${index}`)
       );
 
-  // Punctuation after a linked word stays in its inline-block so it can't wrap alone.
-  const wrap = (node: ReactNode, tail?: string) =>
-    word(
-      <>
-        {node}
-        {tail}
-      </>
-    );
-
-  const parts: (
-    | string
-    | {
-        href?: string;
-        key: SentenceWord;
-        peek: ReactNode;
-        tail?: string;
-        text: ReactNode;
-        to?: "/blog" | "/status";
-        tone?: "name";
-      }
-  )[] = [
-    "hi, i'm ",
-    {
-      key: "name",
-      href: `https://${identity.otherDomain}`,
-      text: identity.name,
-      tail: ".",
-      tone: "name",
-      peek: (
-        <TextPeek
-          href={`https://${identity.otherDomain}`}
-          label={identity.isMridul ? "aka" : "also known as"}
-          line={`${identity.otherName} → ${identity.otherDomain}`}
-        />
-      ),
-    },
-    " i ",
-    {
-      key: "builds",
-      href: LINKS.github,
-      text: "build things",
-      tail: ",",
-      peek: <ProjectsPeek />,
-    },
-    " i ",
-    { key: "writes", to: "/blog", text: "write", peek: <PostsPeek /> },
-    " about some of them, keep a ",
-    {
-      key: "workshop",
-      to: "/status",
-      text: <span style={{ viewTransitionName: "workshop" }}>workshop</span>,
-      peek: <WorkshopPeek />,
-    },
-    " mostly running, and usually have ",
-    {
-      key: "music",
-      href: track?.url,
-      text: "something",
-      peek: track ? (
-        <MusicPeek
-          onToggle={onPreviewToggle}
-          playing={previewPlaying}
-          track={track}
-        />
-      ) : null,
-    },
-    " on. ",
-  ];
+  const otherSite = `https://${identity.otherDomain}`;
 
   return (
     <>
       <h1 className={className}>
-        {parts.map((part, index) =>
-          typeof part === "string" ? (
-            <Fragment key={index}>{w(part)}</Fragment>
-          ) : (
-            <Fragment key={part.key}>
-              {wrap(
-                <Peek
-                  hoverKey={part.key}
-                  href={part.href}
-                  onHover={onWordHover}
-                  peek={part.peek}
-                  to={part.to}
-                  tone={part.tone}
-                >
-                  {part.text}
-                </Peek>,
-                part.tail
-              )}
-            </Fragment>
-          )
+        {words("hi, i'm ")}
+        {word(
+          <>
+            <Peek
+              hoverKey="name"
+              href={otherSite}
+              onHover={onWordHover}
+              peek={
+                <TextPeek
+                  href={otherSite}
+                  label={identity.isMridul ? "aka" : "also known as"}
+                  line={`${identity.otherName} → ${identity.otherDomain}`}
+                />
+              }
+            >
+              {identity.name}
+            </Peek>
+            .
+          </>
         )}
-        {wrap(
+        {words(" i ")}
+        {word(
+          <>
+            <Peek
+              hoverKey="builds"
+              href={LINKS.github}
+              onHover={onWordHover}
+              peek={<ProjectsPeek />}
+            >
+              build things
+            </Peek>
+            ,
+          </>
+        )}
+        {words(" i ")}
+        {word(
+          <Peek
+            hoverKey="writes"
+            to="/blog"
+            onHover={onWordHover}
+            peek={<PostsPeek />}
+          >
+            write
+          </Peek>
+        )}
+        {words(" about some of them, keep a ")}
+        {word(
+          <Peek
+            hoverKey="workshop"
+            to="/status"
+            onHover={onWordHover}
+            peek={<WorkshopPeek />}
+          >
+            <span style={{ viewTransitionName: "workshop" }}>workshop</span>
+          </Peek>
+        )}
+        {words(" mostly running, and usually have ")}
+        {word(
+          <Peek
+            hoverKey="music"
+            href={track?.url}
+            onHover={onWordHover}
+            peek={
+              track ? (
+                <MusicPeek
+                  onToggle={onPreviewToggle}
+                  playing={previewPlaying}
+                  track={track}
+                />
+              ) : null
+            }
+          >
+            something
+          </Peek>
+        )}
+        {words(" on. ")}
+        {word(
           <>
             {"say "}
             <Peek
@@ -334,7 +321,6 @@ function Peek({
   onHover,
   peek,
   to,
-  tone = "link",
 }: {
   children: ReactNode;
   hoverKey: SentenceWord;
@@ -342,20 +328,19 @@ function Peek({
   onHover: (word: SentenceWord | null) => void;
   peek: ReactNode;
   to?: "/blog" | "/status";
-  tone?: "link" | "name";
 }) {
   const [armed, setArmed] = useState(false);
   const wrapperRef = useRef<HTMLSpanElement>(null);
   // Per gesture, not per device: a finger on a touch laptop arms too.
   const touchRef = useRef(false);
 
-  const report = (word: SentenceWord | null) => {
+  const report = () => {
     const trigger = wrapperRef.current;
-    if (word && trigger) {
+    if (trigger) {
       trigger.removeAttribute("data-peek-closed");
       place(trigger);
     }
-    onHover(word);
+    onHover(hoverKey);
   };
 
   useEffect(() => {
@@ -399,7 +384,7 @@ function Peek({
         event.preventDefault();
         finishIntro();
         setArmed(true);
-        report(hoverKey);
+        report();
         if (peek) {
           sfx("tick", NOTES[hoverKey]);
         }
@@ -418,7 +403,7 @@ function Peek({
 
   const link = {
     className: `sentence-link ${
-      tone === "name"
+      hoverKey === "name"
         ? "text-ink decoration-dotted decoration-ink/30 hover:decoration-ink/70"
         : "text-rose italic decoration-rose/30 hover:decoration-rose"
     }`,
@@ -434,8 +419,8 @@ function Peek({
       className="peek-trigger relative inline-block"
       data-peek-open={armed ? "" : undefined}
       onBlur={(event) => {
-        const trigger = wrapperRef.current;
-        if (!trigger || trigger.contains(event.relatedTarget)) {
+        const trigger = event.currentTarget;
+        if (trigger.contains(event.relatedTarget)) {
           return;
         }
         trigger.removeAttribute("data-peek-closed");
@@ -446,22 +431,21 @@ function Peek({
       }}
       onFocus={() => {
         if (!matchMedia(SHEETS).matches) {
-          report(hoverKey);
+          report();
         }
       }}
       onPointerEnter={(event) => {
         if (event.pointerType !== "touch" && !matchMedia(SHEETS).matches) {
-          report(hoverKey);
+          report();
         }
       }}
       onPointerLeave={(event) => {
-        const trigger = wrapperRef.current;
+        const trigger = event.currentTarget;
         // Keyboard focus keeps the card, or an Escape that closed it, until
         // focus moves on.
         if (
           event.pointerType === "touch" ||
           armed ||
-          !trigger ||
           trigger.matches(":has(:focus-visible)")
         ) {
           return;

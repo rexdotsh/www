@@ -46,6 +46,7 @@ export default function Guestbook({ caption }: { caption: string }) {
   const rootRef = useRef<HTMLSpanElement>(null);
   const lineRef = useRef<HTMLButtonElement>(null);
   const recent = stats?.recent ?? [];
+  const visible = open || hover;
 
   useEffect(() => {
     if (recent.length < 2) {
@@ -59,7 +60,7 @@ export default function Guestbook({ caption }: { caption: string }) {
   }, [recent.length]);
 
   useEffect(() => {
-    if (!open) {
+    if (!visible) {
       return;
     }
     const away = (event: PointerEvent) => {
@@ -70,6 +71,7 @@ export default function Guestbook({ caption }: { caption: string }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
+        setHover(false);
       }
     };
     window.addEventListener("pointerdown", away);
@@ -78,7 +80,7 @@ export default function Guestbook({ caption }: { caption: string }) {
       window.removeEventListener("pointerdown", away);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [visible]);
 
   useEffect(() => {
     if (fresh === null) {
@@ -105,7 +107,7 @@ export default function Guestbook({ caption }: { caption: string }) {
   return (
     <span
       className="guestbook"
-      data-open={open || hover ? "" : undefined}
+      data-open={visible ? "" : undefined}
       data-opened={opened ? "" : undefined}
       // Tab-out only; a null target is the iOS keyboard closing.
       onBlur={(event) => {
@@ -136,7 +138,7 @@ export default function Guestbook({ caption }: { caption: string }) {
       ref={rootRef}
     >
       <button
-        aria-expanded={open}
+        aria-expanded={visible}
         className="guestbook-line"
         onClick={() => {
           sfx(open ? "pause" : "pop");
@@ -314,15 +316,11 @@ function SignForm({
 }) {
   const [state, setState] = useState<SignState>("idle");
   const { message, name } = draft;
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const fail = (next: SignState) => {
-    setState(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setState("idle"), SETTLE_MS);
-  };
+  useEffect(() => {
+    if (!ERRORS[state]) return;
+    const timer = setTimeout(() => setState("idle"), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [state]);
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -341,11 +339,10 @@ function SignForm({
           visitor: visitor(),
         }),
       });
-      const result = (await response.json().catch(() => null)) as
-        | { ok: true; entry: GuestbookEntry }
-        | { ok: false; reason: string }
-        | null;
-      if (result?.ok) {
+      const result = await response.json<
+        { ok: true; entry: GuestbookEntry } | { ok: false; reason: string }
+      >();
+      if (result.ok) {
         sfx("pop");
         patchStats((stats) => ({
           ...stats,
@@ -357,14 +354,14 @@ function SignForm({
         }));
         onSigned(result.entry);
       } else {
-        fail(
-          result?.reason === "cooldown" || result?.reason === "rude"
+        setState(
+          result.reason === "cooldown" || result.reason === "rude"
             ? result.reason
             : "failed"
         );
       }
     } catch {
-      fail("failed");
+      setState("failed");
     }
   };
 

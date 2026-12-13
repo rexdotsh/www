@@ -2,6 +2,7 @@ import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import {
   type CSSProperties,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -31,52 +32,51 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-// Lifts are tuned for a phone page that fits the screen; --below adds whatever
+// Lifts are tuned for a phone page that fits the screen; below adds whatever
 // is still under the fold. They also decide whether the rose's caption shows:
 // for builds, writes, workshop and hi the card sits over it on purpose. In
 // landscape the rose can't clear a sheet, so it stays put behind it.
 const ROSE: Record<
   SentenceWord,
-  { caption: string; lift: string; mode: RoseMode }
+  { caption: string; lift: number; mode: RoseMode }
 > = {
   name: {
     mode: "shiver",
     caption: "( flustered )",
-    lift: "max-md:portrait:-translate-y-[calc(50px_+_var(--below))]",
+    lift: 50,
   },
   builds: {
     mode: "cube",
     caption: "( assembling )",
-    lift: "max-md:portrait:-translate-y-[calc(218px_+_var(--below))]",
+    lift: 218,
   },
   writes: {
     mode: "caret",
     caption: "( waiting for the first word )",
-    lift: "max-md:portrait:-translate-y-[calc(66px_+_var(--below))]",
+    lift: 66,
   },
   workshop: {
     mode: "churn",
     caption: "( keeping the lights on )",
-    lift: "max-md:portrait:-translate-y-[calc(98px_+_var(--below))]",
+    lift: 98,
   },
   music: {
     mode: "art",
     caption: "( listening for something )",
-    lift: "max-md:portrait:-translate-y-[calc(85px_+_var(--below))]",
+    lift: 85,
   },
   hi: {
     mode: "hi",
     caption: "( saying it back )",
-    lift: "max-md:portrait:-translate-y-[calc(66px_+_var(--below))]",
+    lift: 66,
   },
   resume: {
     mode: "paper",
     caption: "( pretending to be a document )",
-    lift: "max-md:portrait:-translate-y-[calc(50px_+_var(--below))]",
+    lift: 50,
   },
 };
-const MUSIC_COMPACT_LIFT =
-  "max-md:portrait:-translate-y-[calc(73px_+_var(--below))]";
+const MUSIC_COMPACT_LIFT = 73;
 
 const GREETING_MS = 4200;
 const NOTE_EVERY_MS = 11_000;
@@ -136,8 +136,12 @@ const referrerHost = () => {
 
 function useRoseNote(idle: boolean, stats: SiteStats | null, greet: boolean) {
   const [note, setNote] = useState<string | null>(null);
-  const notesRef = useRef<string[]>([]);
-  notesRef.current = roseNotes(stats);
+  const showNote = useEffectEvent((i: number) => {
+    const notes = roseNotes(stats);
+    if (!notes.length) return false;
+    setNote(notes[i % notes.length]);
+    return true;
+  });
 
   useEffect(() => {
     const host = greet ? referrerHost() : null;
@@ -157,11 +161,7 @@ function useRoseNote(idle: boolean, stats: SiteStats | null, greet: boolean) {
     let i = 0;
     let hide: ReturnType<typeof setTimeout>;
     const show = setInterval(() => {
-      const notes = notesRef.current;
-      if (notes.length === 0) {
-        return;
-      }
-      setNote(notes[i % notes.length]);
+      if (!showNote(i)) return;
       i += 1;
       hide = setTimeout(() => setNote(null), NOTE_FOR_MS);
     }, NOTE_EVERY_MS);
@@ -209,7 +209,8 @@ function Home() {
 
   const albumArt = track?.thumb ?? null;
 
-  const mode = word ? ROSE[word].mode : previewing ? "art" : "rest";
+  const rose = word ? ROSE[word] : null;
+  const mode = rose?.mode ?? (previewing ? "art" : "rest");
   const stats = useSiteStats();
   const roseNote = useRoseNote(!(word || previewing), stats, intro);
 
@@ -217,7 +218,7 @@ function Home() {
     if (roseNote) {
       return roseNote;
     }
-    if (word === "music" || (!word && previewing)) {
+    if (mode === "art") {
       if (previewing) {
         return "( humming along )";
       }
@@ -226,16 +227,12 @@ function Home() {
           ? "( dressed as the cover, press play )"
           : "( dressed as the album cover )";
       }
-      return ROSE.music.caption;
     }
-    return word ? ROSE[word].caption : "( alive, technically )";
+    return rose?.caption ?? "( alive, technically )";
   })();
 
-  const liftClass = word
-    ? word === "music" && !track?.isPlaying
-      ? MUSIC_COMPACT_LIFT
-      : ROSE[word].lift
-    : "";
+  const lift =
+    word === "music" && !track?.isPlaying ? MUSIC_COMPACT_LIFT : rose?.lift;
 
   return (
     <main
@@ -260,8 +257,12 @@ function Home() {
           style={{ animationDelay: "200ms" }}
         >
           <div
-            className={`rose-lift flex flex-col items-center transition-transform duration-300 ease-strong ${liftClass}`}
-            style={{ "--below": `${below}px` } as CSSProperties}
+            className="rose-lift flex flex-col items-center transition-transform duration-300 ease-strong"
+            style={
+              lift
+                ? ({ "--lift": `0 ${-lift - below}px` } as CSSProperties)
+                : undefined
+            }
           >
             <ParticleRose
               artFadeRef={artFadeRef}
