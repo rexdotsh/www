@@ -11,44 +11,20 @@ const PUBLIC_HOSTS = new Map([
   ["www.rex.wf", "rex.wf"],
 ]);
 
-function parseHostname(host: string | undefined) {
-  if (!host) {
-    return;
-  }
-
-  try {
-    return new URL(`https://${host}`).hostname.toLowerCase();
-  } catch {
-    // Ignore malformed proxy headers.
-  }
-}
-
+// The request URL is the real host on Workers: nothing in front sets
+// X-Forwarded-*, so a client-sent one would only spoof it.
 export function resolveSiteInfo(request: Request) {
-  const publicUrl = new URL(request.url || DEFAULT_ORIGIN);
-  const forwardedHost = request.headers
-    .get("x-forwarded-host")
-    ?.split(",")[0]
-    ?.trim();
-  const forwardedProtocol = request.headers
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim();
-  const canonicalHost =
-    PUBLIC_HOSTS.get(parseHostname(forwardedHost) ?? "") ??
-    PUBLIC_HOSTS.get(publicUrl.hostname.toLowerCase());
-
-  if (canonicalHost) {
-    publicUrl.port = "";
-    publicUrl.host = canonicalHost;
-    publicUrl.protocol = "https:";
-  } else if (forwardedProtocol === "http" || forwardedProtocol === "https") {
-    publicUrl.protocol = `${forwardedProtocol}:`;
+  const url = new URL(request.url || DEFAULT_ORIGIN);
+  const host = PUBLIC_HOSTS.get(url.hostname.toLowerCase());
+  if (host) {
+    url.port = "";
+    url.host = host;
+    url.protocol = "https:";
   }
-
   return {
-    baseUrl: publicUrl.origin,
-    hostname: publicUrl.hostname.toLowerCase(),
-    isPublicHost: Boolean(canonicalHost),
+    baseUrl: url.origin,
+    hostname: url.hostname.toLowerCase(),
+    isPublicHost: Boolean(host),
   };
 }
 

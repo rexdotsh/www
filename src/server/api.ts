@@ -56,11 +56,12 @@ export async function visitorPost(
   request: Request,
   scope: "beacon" | "guestbook"
 ): Promise<Record<string, unknown> | Response> {
-  // Preview URLs share the production Room, and text/plain skips preflight.
+  // Preview URLs share the production Room (dev has its own), and text/plain
+  // skips preflight.
   const beacon = scope === "beacon";
   if (
     BOT_RE.test(request.headers.get("user-agent") ?? "") ||
-    !resolveSiteInfo(request).isPublicHost ||
+    !(import.meta.env.DEV || resolveSiteInfo(request).isPublicHost) ||
     request.headers.get("sec-fetch-site") === "cross-site"
   ) {
     return new Response(null, { status: beacon ? 204 : 403 });
