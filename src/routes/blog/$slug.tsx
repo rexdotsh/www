@@ -75,46 +75,6 @@ export const Route = createFileRoute("/blog/$slug")({
   },
 });
 
-function ReadingProgress() {
-  const barRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let frame = 0;
-    let max = 0;
-    const update = () => {
-      const progress = max > 0 ? Math.min(1, window.scrollY / max) : 0;
-      barRef.current?.style.setProperty("scale", `${progress} 1`);
-    };
-    const measure = () => {
-      max = document.documentElement.scrollHeight - window.innerHeight;
-      update();
-    };
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(update);
-    };
-    measure();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", measure, { passive: true });
-    const resizeObserver = new ResizeObserver(measure);
-    resizeObserver.observe(document.documentElement);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", measure);
-      resizeObserver.disconnect();
-    };
-  }, []);
-
-  return (
-    <div
-      aria-hidden="true"
-      className="reading-progress fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-rose"
-      ref={barRef}
-    />
-  );
-}
-
 type TocRow = TocEntry | { children: TocEntry[]; parent: string };
 
 function groupChildren(entries: TocEntry[]): TocRow[] {
@@ -134,9 +94,11 @@ function groupChildren(entries: TocEntry[]): TocRow[] {
 
 function Toc({
   backRef,
+  barRef,
   entries,
 }: {
   backRef: RefObject<HTMLAnchorElement | null>;
+  barRef: RefObject<HTMLDivElement | null>;
   entries: TocEntry[];
 }) {
   const navRef = useRef<HTMLDivElement>(null);
@@ -160,8 +122,9 @@ function Toc({
   useEffect(() => {
     const headings = entries
       .map((entry) => document.getElementById(entry.id))
-      .filter((heading): heading is HTMLElement => heading !== null);
+      .filter((heading) => heading !== null);
     let frame = 0;
+    let max = 0;
     const update = () => {
       const line = window.innerHeight * 0.24;
       let current: string | null = null;
@@ -171,25 +134,31 @@ function Toc({
         }
         current = heading.id;
       }
-      setActive((previous) => (previous === current ? previous : current));
+      setActive(current);
+      const progress = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+      barRef.current?.style.setProperty("scale", `${progress} 1`);
     };
     const onScroll = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(update);
     };
-    update();
+    const measure = () => {
+      max = document.documentElement.scrollHeight - innerHeight;
+      onScroll();
+    };
+    measure();
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+    window.addEventListener("resize", measure);
     // Opening a code block moves the headings without a scroll.
-    const resizeObserver = new ResizeObserver(onScroll);
+    const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(document.body);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("resize", measure);
       resizeObserver.disconnect();
     };
-  }, [entries]);
+  }, [entries, barRef]);
 
   useEffect(() => {
     const nav = navRef.current;
@@ -309,6 +278,7 @@ function PostPage() {
   const { slug } = Route.useParams();
   const post = getPost(slug);
   const headerBackRef = useRef<HTMLAnchorElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
 
   // Only while an in-page link scrolls, so loads and history restores jump.
   useEffect(() => {
@@ -339,7 +309,11 @@ function PostPage() {
 
   return (
     <main className="min-h-dvh paper px-7 py-14 font-serif-display text-ink md:py-24">
-      <ReadingProgress />
+      <div
+        aria-hidden="true"
+        className="reading-progress fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-rose"
+        ref={barRef}
+      />
       <div className="page-column mx-auto w-full max-w-xl">
         <header className="post-header">
           <BackLink
@@ -365,7 +339,7 @@ function PostPage() {
         </header>
 
         <div className="relative mt-10">
-          <Toc backRef={headerBackRef} entries={post.toc} />
+          <Toc backRef={headerBackRef} barRef={barRef} entries={post.toc} />
           <article className="rise" style={{ animationDelay: "200ms" }}>
             <PostBody Content={post.Content} />
           </article>

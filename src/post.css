@@ -175,6 +175,8 @@
 }
 
 .code-card {
+  --code-string: light-dark(#7d6840, #c9a769);
+  --code-constant: light-dark(#8f1236, #ef7d99);
   display: block;
   background: var(--card);
   border: 1px solid color-mix(in oklab, var(--ink) 10%, transparent);
@@ -195,11 +197,6 @@
 .code-card:focus-visible {
   border-color: color-mix(in oklab, var(--ink) 16%, transparent);
   box-shadow: 0 18px 40px -20px rgba(23, 20, 15, 0.38);
-}
-
-.code-card span[style] {
-  color: light-dark(var(--shiki-light), var(--shiki-dark));
-  font-style: var(--shiki-light-font-style, normal);
 }
 
 .code-figure {

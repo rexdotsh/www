@@ -21,13 +21,26 @@ import {
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { defineConfig, type Plugin } from "vite";
 import { SITE_HEADERS } from "./src/lib/headers.ts";
-import { PAPER, PAPER_DARK } from "./src/lib/shiki-themes.ts";
+import { PAPER } from "./src/lib/shiki-themes.ts";
 
 // The tokens ride as one html string: hundreds of spans as JSX would bloat the
 // post chunk and give hydration a fiber for each.
 const rawCodeTransformer: ShikiTransformer = {
+  line(node) {
+    node.children = node.children.flatMap((token) =>
+      token.type === "element" &&
+      (!token.properties.style ||
+        token.properties.style === "color:var(--body)")
+        ? token.children
+        : token
+    );
+  },
+  code(node) {
+    node.children = node.children.flatMap((line) =>
+      line.type === "element" ? line.children : line
+    );
+  },
   pre(node) {
-    node.properties["data-code"] = this.source;
     node.properties["data-lang"] = this.options.lang;
     node.properties["data-html"] = hastToHtml(node.children);
     node.children = [];
@@ -37,8 +50,8 @@ const rawCodeTransformer: ShikiTransformer = {
 // Only the grammars the posts actually use, on the JS engine: no WASM, no
 // full-bundle import. Add a lang here when a post needs one.
 const highlighter = await createHighlighterCore({
-  themes: [PAPER, PAPER_DARK],
-  langs: [import("@shikijs/langs/c"), import("@shikijs/langs/python")],
+  themes: [PAPER],
+  langs: [import("shiki/langs/c.mjs"), import("shiki/langs/python.mjs")],
   engine: createJavaScriptRegexEngine(),
 });
 
@@ -158,9 +171,7 @@ export default defineConfig({
             rehypeShikiFromHighlighter,
             highlighter,
             {
-              // tokens baked at build time; the client ships zero highlighter
-              themes: { light: PAPER, dark: PAPER_DARK },
-              defaultColor: false,
+              theme: PAPER,
               transformers: [rawCodeTransformer],
             },
           ],

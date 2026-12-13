@@ -1,4 +1,4 @@
-export interface PostMeta {
+interface PostMeta {
   date: string;
   dateLabel: string;
   description: string;
