@@ -22,9 +22,9 @@ export const LIVE_CACHE = {
   "Cloudflare-CDN-Cache-Control": "public, max-age=30",
 };
 
-export const room = () => env.ROOM.get(env.ROOM.idFromName("site"));
+export const room = () => env.ROOM.getByName("site");
 
-export const fleet = () => env.FLEET.get(env.FLEET.idFromName("fleet"));
+export const fleet = () => env.FLEET.getByName("fleet");
 
 export const fleetSnapshot = async (): Promise<Fleet> => {
   // RPC results carry Symbol.dispose and widen tuples; the DO built a real Fleet.
@@ -35,32 +35,56 @@ export const fleetSnapshot = async (): Promise<Fleet> => {
 const BOT_RE =
   /bot|crawl|spider|slurp|preview|fetch|curl|wget|headless|lighthouse|monitor/i;
 
-export const isBot = (request: Request) =>
-  BOT_RE.test(request.headers.get("user-agent") ?? "");
-
-// Preview URLs share the production Room; don't let them write to it.
-export const isPreview = (request: Request) =>
-  !resolveSiteInfo(request).isPublicHost;
-
-// A text/plain POST skips the CORS preflight, so other sites could write
-// through their visitors' browsers.
-export const isCrossSite = (request: Request) =>
-  request.headers.get("sec-fetch-site") === "cross-site";
-
-export const tooLarge = (request: Request, max: number) =>
-  Number(request.headers.get("content-length")) > max;
-
 export const notAllowed = (allow: string) => () =>
   new Response(null, { status: 405, headers: { Allow: allow } });
 
-export const limited = async (request: Request, scope: string) => {
-  const ip = request.headers.get("cf-connecting-ip");
-  if (!(env.RATE_LIMIT && ip)) {
-    return false;
+// A chunked body has no Content-Length. Stop reading at the byte limit.
+export async function readBody(request: Request, max: number) {
+  if (Number(request.headers.get("content-length")) > max) return null;
+  if (!request.body) return "";
+  const bytes = new Uint8Array(max);
+  let size = 0;
+  for await (const chunk of request.body) {
+    if (size + chunk.length > max) return null;
+    bytes.set(chunk, size);
+    size += chunk.length;
   }
-  const { success } = await env.RATE_LIMIT.limit({ key: `${scope}:${ip}` });
-  return !success;
-};
+  return new TextDecoder().decode(bytes.subarray(0, size));
+}
+
+export async function visitorPost(
+  request: Request,
+  scope: "beacon" | "guestbook"
+): Promise<Record<string, unknown> | Response> {
+  // Preview URLs share the production Room, and text/plain skips preflight.
+  const beacon = scope === "beacon";
+  if (
+    BOT_RE.test(request.headers.get("user-agent") ?? "") ||
+    !resolveSiteInfo(request).isPublicHost ||
+    request.headers.get("sec-fetch-site") === "cross-site"
+  ) {
+    return new Response(null, { status: beacon ? 204 : 403 });
+  }
+  const ip = request.headers.get("cf-connecting-ip");
+  if (ip && env.RATE_LIMIT) {
+    const { success } = await env.RATE_LIMIT.limit({ key: `${scope}:${ip}` });
+    if (!success) {
+      return beacon
+        ? new Response(null, { status: 429 })
+        : Response.json({ ok: false, reason: "cooldown" }, { status: 429 });
+    }
+  }
+  const text = await readBody(request, beacon ? 512 : 1024);
+  if (text === null) return new Response(null, { status: 413 });
+  try {
+    const data: unknown = JSON.parse(text);
+    return data && typeof data === "object"
+      ? (data as Record<string, unknown>)
+      : {};
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+}
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
@@ -156,7 +180,5 @@ export const ipHash = async (request: Request) => {
     "SHA-256",
     new TextEncoder().encode(`www:${ip}`)
   );
-  return Array.from(new Uint8Array(digest, 0, 12), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
+  return new Uint8Array(digest, 0, 12).toHex();
 };

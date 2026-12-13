@@ -1,19 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
 import { GUESTBOOK_LIMITS, VISITOR_RE } from "@/lib/stats";
-import {
-  ipHash,
-  isBot,
-  isCrossSite,
-  isPreview,
-  limited,
-  notAllowed,
-  placeOf,
-  room,
-  tooLarge,
-} from "@/server/api";
+import { ipHash, notAllowed, placeOf, room, visitorPost } from "@/server/api";
+import { safeEqual } from "@/server/auth";
 
-const MAX_BODY = 1024;
 // Controls, lone surrogates and invisible format characters (bidi overrides,
 // zero-widths), but not the joiners emoji and some scripts are built from.
 const UNSAFE_RE = /(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Cs}]/gu;
@@ -35,28 +25,8 @@ export const Route = createFileRoute("/api/guestbook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (isBot(request) || isPreview(request) || isCrossSite(request)) {
-          return new Response(null, { status: 403 });
-        }
-        if (tooLarge(request, MAX_BODY)) {
-          return new Response(null, { status: 413 });
-        }
-        if (await limited(request, "guestbook")) {
-          return Response.json(
-            { ok: false, reason: "cooldown" },
-            { status: 429 }
-          );
-        }
-        const text = await request.text();
-        if (text.length > MAX_BODY) {
-          return new Response(null, { status: 413 });
-        }
-        let body: Record<string, unknown>;
-        try {
-          body = (JSON.parse(text) ?? {}) as Record<string, unknown>;
-        } catch {
-          return new Response(null, { status: 400 });
-        }
+        const body = await visitorPost(request, "guestbook");
+        if (body instanceof Response) return body;
         const { visitor } = body;
         const message = clean(body.message, GUESTBOOK_LIMITS.message);
         const name = clean(body.name, GUESTBOOK_LIMITS.name);
@@ -90,7 +60,10 @@ export const Route = createFileRoute("/api/guestbook")({
         const token = env.GUESTBOOK_ADMIN_TOKEN;
         if (
           !token ||
-          request.headers.get("authorization") !== `Bearer ${token}`
+          !safeEqual(
+            request.headers.get("authorization") ?? "",
+            `Bearer ${token}`
+          )
         ) {
           return new Response(null, { status: 401 });
         }

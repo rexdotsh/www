@@ -1,7 +1,8 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { env, waitUntil } from "cloudflare:workers";
 import { notify } from "@/lib/notify";
 import { DEFAULT_ORIGIN } from "@/lib/site";
+import { safeEqual } from "@/server/auth";
 
 const AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
 const TOKEN_URL = "https://accounts.spotify.com/api/token";
@@ -98,15 +99,9 @@ async function alertOnce(kind: "expired" | "expiring", expiresAt = 0) {
   }
 }
 
-function safeEqual(a: string, b: string) {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.byteLength === y.byteLength && timingSafeEqual(x, y);
-}
-
 export function isConnectKey(key: string | null) {
   const secret = env.SPOTIFY_CONNECT_SECRET;
-  return Boolean(key && secret) && safeEqual(key as string, secret);
+  return Boolean(key && secret && safeEqual(key, secret));
 }
 
 // OAuth state is a signed timestamp, so it needs no storage. KV is eventually
