@@ -1,55 +1,27 @@
-const paperTheme = (
-  name: string,
-  colors: {
-    body: string;
-    comment: string;
-    constant: string;
-    entity: string;
-    keyword: string;
-    string: string;
-  }
-) => ({
-  name,
+export const PAPER = {
+  name: "paper",
   type: "light" as const,
   settings: [
-    { settings: { foreground: colors.body } },
+    { settings: { foreground: "var(--body)" } },
     {
       scope: ["keyword", "storage", "keyword.control", "keyword.operator"],
-      settings: { foreground: colors.keyword },
+      settings: { foreground: "var(--rose)" },
     },
     {
       scope: ["string", "punctuation.definition.string"],
-      settings: { foreground: colors.string },
+      settings: { foreground: "var(--code-string)" },
     },
     {
       scope: ["comment", "punctuation.definition.comment"],
-      settings: { foreground: colors.comment, fontStyle: "italic" },
+      settings: { foreground: "var(--faint)", fontStyle: "italic" },
     },
     {
       scope: ["constant.numeric", "constant.language", "constant.character"],
-      settings: { foreground: colors.constant },
+      settings: { foreground: "var(--code-constant)" },
     },
     {
       scope: ["entity.name.function", "support.function", "entity.name.type"],
-      settings: { foreground: colors.entity },
+      settings: { foreground: "var(--ink)" },
     },
   ],
-});
-
-export const PAPER = paperTheme("paper", {
-  body: "#2b2620",
-  comment: "#726a5a",
-  constant: "#8f1236",
-  entity: "#17140f",
-  keyword: "#b3123a",
-  string: "#7d6840",
-});
-
-export const PAPER_DARK = paperTheme("paper-dark", {
-  body: "#cfcdc9",
-  comment: "#8a8780",
-  constant: "#ef7d99",
-  entity: "#e8e6e3",
-  keyword: "#e94b70",
-  string: "#c9a769",
-});
+};

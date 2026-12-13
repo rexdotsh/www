@@ -1,57 +1,58 @@
 import type { MDXContent } from "mdx/types";
-import ParaboxContent, {
-  type MdxTocNode,
-  readingTime as paraboxReadingTime,
-  tableOfContents as paraboxToc,
-} from "@/content/parabox.mdx";
-import { type PostMeta, POSTS_META } from "@/lib/posts-meta";
+import { POSTS_META } from "@/lib/posts-meta";
 
-type TocDepth = 2 | 3 | 4;
+interface MdxTocNode {
+  children?: MdxTocNode[];
+  depth: number;
+  id?: string;
+  value: string;
+}
+
+interface PostModule {
+  default: MDXContent;
+  readingTime: { minutes: number };
+  tableOfContents: MdxTocNode[];
+}
 
 export interface TocEntry {
-  depth: TocDepth;
+  depth: 2 | 3 | 4;
   id: string;
   parent?: string;
   text: string;
 }
 
-const flattenToc = (nodes: MdxTocNode[], parent?: string): TocEntry[] =>
-  nodes.flatMap((node) => {
-    const entry: TocEntry[] =
-      node.id && node.depth >= 2 && node.depth <= 4
-        ? [
-            {
-              depth: node.depth as TocDepth,
-              id: node.id,
-              parent: node.depth === 4 ? parent : undefined,
-              text: node.value,
-            },
-          ]
-        : [];
-    const nextParent = node.depth === 3 && node.id ? node.id : parent;
-    return [...entry, ...flattenToc(node.children ?? [], nextParent)];
-  });
-
-interface PostContent {
-  Content: MDXContent;
-  readingMinutes: number;
-  toc: TocEntry[];
+function flattenToc(nodes: MdxTocNode[], parent?: string): TocEntry[] {
+  const entries: TocEntry[] = [];
+  for (const { children, depth, id, value } of nodes) {
+    if (id && (depth === 2 || depth === 3 || depth === 4)) {
+      entries.push({
+        depth,
+        id,
+        text: value,
+        parent: depth === 4 ? parent : undefined,
+      });
+    }
+    if (children)
+      entries.push(...flattenToc(children, depth === 3 ? id : parent));
+  }
+  return entries;
 }
 
-const CONTENT: Record<string, PostContent> = {
-  parabox: {
-    Content: ParaboxContent,
-    readingMinutes: Math.max(1, Math.round(paraboxReadingTime.minutes)),
-    toc: flattenToc(paraboxToc),
-  },
-};
+const content = import.meta.glob<PostModule>("../content/*.mdx", {
+  eager: true,
+});
 
-const POSTS: (PostMeta & PostContent)[] = POSTS_META.map((meta) => {
-  const content = CONTENT[meta.slug];
-  if (!content) {
+const POSTS = POSTS_META.map((meta) => {
+  const post = content[`../content/${meta.slug}.mdx`];
+  if (!post) {
     throw new Error(`${meta.slug} is in POSTS_META but has no content`);
   }
-  return { ...meta, ...content };
+  return {
+    ...meta,
+    Content: post.default,
+    readingMinutes: Math.max(1, Math.round(post.readingTime.minutes)),
+    toc: flattenToc(post.tableOfContents),
+  };
 });
 
 export type Post = (typeof POSTS)[number];

@@ -11,19 +11,24 @@ import { useCopied } from "@/lib/use-copied";
 
 const QUIET_LANGS = new Set(["text", "txt", "plaintext", "plain", ""]);
 
-function Pre({ tabIndex, ...props }: ComponentProps<"pre">) {
-  const data = props as {
-    "data-code"?: string;
-    "data-html"?: string;
-    "data-lang"?: string;
-  };
-  const code = data["data-code"] ?? "";
-  const lang = data["data-lang"] ?? "";
+function Pre({
+  tabIndex,
+  "data-html": html = "",
+  "data-lang": lang = "",
+}: ComponentProps<"pre"> & {
+  "data-html"?: string;
+  "data-lang"?: string;
+}) {
+  const pre = useRef<HTMLPreElement>(null);
   const [copied, copy] = useCopied();
   return (
     <div className="code-shell">
       <span className="code-tools">
-        <button className="code-copy" onClick={() => copy(code)} type="button">
+        <button
+          className="code-copy"
+          onClick={() => copy(pre.current?.textContent ?? "")}
+          type="button"
+        >
           <span aria-live="polite" className="swap-in" key={String(copied)}>
             {copied ? "( copied )" : "copy"}
           </span>
@@ -37,7 +42,8 @@ function Pre({ tabIndex, ...props }: ComponentProps<"pre">) {
       <pre
         className="code-card"
         // oxlint-disable-next-line react/no-danger -- shiki's tokens, baked at build time
-        dangerouslySetInnerHTML={{ __html: data["data-html"] ?? "" }}
+        dangerouslySetInnerHTML={{ __html: html }}
+        ref={pre}
         tabIndex={tabIndex}
       />
     </div>
