@@ -9,7 +9,7 @@ import {
 import { Lamp, Sparkline } from "@/components/fleet";
 import Icon from "@/components/icon";
 import { EMAIL, LINKS, PROJECTS } from "@/lib/content";
-import { type Fleet, mockFleet } from "@/lib/fleet";
+import type { PeekHost } from "@/lib/fleet";
 import { PUBLISHED_META } from "@/lib/posts-meta";
 import { sfx } from "@/lib/sfx";
 import type { NowPlaying } from "@/lib/spotify";
@@ -208,29 +208,49 @@ export function ProjectsPeek() {
   );
 }
 
-// Seeded, clock-free: the peek shows the same picture on the server and client.
-const WORKSHOP = mockFleet(0);
+// Seeded so SSR and the client draw the same line.
+const spark = (seed: number, base: number, spread: number) => {
+  let s = seed;
+  let v = base;
+  return Array.from({ length: 48 }, () => {
+    s = (s * 48_271) % 2_147_483_647;
+    v = Math.min(
+      100,
+      Math.max(0, v * 0.92 + base * 0.08 + (s / 2_147_483_647 - 0.5) * spread)
+    );
+    return Math.round(v);
+  }).slice(-24);
+};
+
+const WORKSHOP: PeekHost[] = [
+  { id: "media", cpu: 11, health: "up", cpuSpark: spark(11, 11, 10) },
+  { id: "misc", cpu: 5, health: "up", cpuSpark: spark(21, 5, 5) },
+  { id: "home", cpu: 38, health: "up", cpuSpark: spark(41, 35, 30) },
+  { id: "work", cpu: 3, health: "up", cpuSpark: spark(31, 3, 4) },
+];
 
 export const WorkshopPeek = memo(function WorkshopPeek() {
-  const [fleet, setFleet] = useState(WORKSHOP);
+  const [hosts, setHosts] = useState(WORKSHOP);
   useEffect(() => {
     if (import.meta.env.DEV) {
       return;
     }
     return whenIdle(() => {
-      void getJson<Fleet>("/api/fleet").then((live) => live && setFleet(live));
+      void getJson<PeekHost[]>("/api/fleet?view=peek").then(
+        (live) => live && setHosts(live)
+      );
     });
   }, []);
   return (
     <Link className="block" to="/status">
       <PeekCard label="the workshop">
-        {fleet.hosts.map((host, index) => (
+        {hosts.map((host, index) => (
           <span className="fleet-peek-row" key={host.id}>
             <Lamp health={host.health} />
             <span className="truncate text-ink text-xs">{host.id}</span>
             <Sparkline
               className={host.health === "up" ? "text-rose" : "text-faint"}
-              data={host.cpuSpark.slice(-24)}
+              data={host.cpuSpark}
               delay={index * 80}
               height={14}
               max={100}
