@@ -1,3 +1,5 @@
+import { getAccessToken } from "@/lib/spotify-auth";
+
 const NOW_PLAYING = "https://api.spotify.com/v1/me/player/currently-playing";
 const RECENTLY_PLAYED =
   "https://api.spotify.com/v1/me/player/recently-played?limit=1";
@@ -12,7 +14,8 @@ interface RawTrack {
 
 export type NowPlaying = ReturnType<typeof transform>;
 
-export async function getNowPlaying(token: string, signal: AbortSignal) {
+export async function getNowPlaying(signal: AbortSignal) {
+  const token = await getAccessToken(signal);
   const headers = { Authorization: `Bearer ${token}` };
   // Usually nothing is playing: ask for the last track alongside, not after
   // the 204.
@@ -26,7 +29,7 @@ export async function getNowPlaying(token: string, signal: AbortSignal) {
     const data = await last.json<{ items?: { track: RawTrack }[] }>();
     return data.items?.[0] ? transform(data.items[0].track) : null;
   }
-  void recent.then((last) => last?.body?.cancel());
+  void recent.then((last) => last?.body?.cancel()).catch(() => undefined);
   if (!response.ok) {
     throw new Error("Failed to fetch now playing");
   }

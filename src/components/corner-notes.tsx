@@ -1,5 +1,5 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
-import { isMuted, onMuteChange, SOUND_KEY, setMuted, sfx } from "@/lib/sfx";
+import { isMuted, SOUND_KEY, setMuted, sfx } from "@/lib/sfx";
 import { reducedMotion } from "@/lib/utils";
 
 type Theme = "light" | "dark";
@@ -47,7 +47,6 @@ export default function CornerNotes() {
   const [ripple, setRipple] = useState<Ripple | null>(null);
   const rippleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  useEffect(() => onMuteChange(setMutedState), []);
   useEffect(() => () => clearTimeout(rippleTimer.current), []);
 
   useEffect(() => {
@@ -117,6 +116,7 @@ export default function CornerNotes() {
   const toggleSound = (event: MouseEvent<HTMLButtonElement>) => {
     const next = !isMuted();
     setMuted(next);
+    setMutedState(next);
     if (next) {
       document.documentElement.dataset.sound = "off";
     } else {

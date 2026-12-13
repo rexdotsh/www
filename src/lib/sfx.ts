@@ -1,4 +1,4 @@
-export type Sound =
+type Sound =
   | "tick"
   | "pop"
   | "lightsOff"
@@ -38,7 +38,6 @@ let pending: { at: number; pitch: number; sound: Sound } | null = null;
 // A sound queued while audio is locked plays on the unlocking gesture only if
 // that gesture is what asked for it, not a click seconds later.
 const PENDING_MS = 500;
-const listeners = new Set<(muted: boolean) => void>();
 
 export const isMuted = () => {
   if (typeof window === "undefined") {
@@ -266,16 +265,6 @@ export const setMuted = (next: boolean) => {
   } else {
     unlock();
   }
-  for (const listener of listeners) {
-    listener(next);
-  }
-};
-
-export const onMuteChange = (listener: (muted: boolean) => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
 };
 
 if (typeof window !== "undefined") {
