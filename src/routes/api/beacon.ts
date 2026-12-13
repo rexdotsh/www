@@ -1,29 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { waitUntil } from "cloudflare:workers";
 import { type Beacon, VISITOR_RE } from "@/lib/stats";
-import {
-  isBot,
-  isCrossSite,
-  isPreview,
-  limited,
-  notAllowed,
-  PAGES,
-  placeOf,
-  room,
-  tooLarge,
-} from "@/server/api";
+import { notAllowed, PAGES, placeOf, room, visitorPost } from "@/server/api";
 
-const MAX_BODY = 512;
 const PATHS = new Set(PAGES);
 
-const parse = (raw: unknown): Beacon | null => {
-  if (!raw || typeof raw !== "object") {
-    return null;
-  }
-  const { type, path, visitor, depth, seconds } = raw as Record<
-    string,
-    unknown
-  >;
+const parse = (raw: Record<string, unknown>): Beacon | null => {
+  const { type, path, visitor, depth, seconds } = raw;
   if (typeof visitor !== "string" || !VISITOR_RE.test(visitor)) {
     return null;
   }
@@ -50,25 +33,9 @@ export const Route = createFileRoute("/api/beacon")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (isBot(request) || isPreview(request) || isCrossSite(request)) {
-          return new Response(null, { status: 204 });
-        }
-        if (tooLarge(request, MAX_BODY)) {
-          return new Response(null, { status: 413 });
-        }
-        if (await limited(request, "beacon")) {
-          return new Response(null, { status: 429 });
-        }
-        const text = await request.text();
-        if (text.length > MAX_BODY) {
-          return new Response(null, { status: 413 });
-        }
-        let beacon: Beacon | null;
-        try {
-          beacon = parse(JSON.parse(text));
-        } catch {
-          beacon = null;
-        }
+        const body = await visitorPost(request, "beacon");
+        if (body instanceof Response) return body;
+        const beacon = parse(body);
         if (!beacon) {
           return new Response(null, { status: 400 });
         }

@@ -4,7 +4,7 @@ export async function notify(text: string) {
   const token = env.TELEGRAM_BOT_TOKEN;
   const chatId = env.TELEGRAM_CHAT_ID;
   if (!(token && chatId)) {
-    console.warn(`[notify] telegram not configured: ${text}`);
+    console.warn("[notify] telegram not configured");
     return false;
   }
   try {

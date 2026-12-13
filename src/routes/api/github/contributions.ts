@@ -2,8 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { notAllowed } from "@/server/api";
 
 const SOURCE = "https://github.com/users/rexdotsh/contributions";
-const DAY_TAG_RE = /<[^>]*data-date="\d{4}-\d{2}-\d{2}"[^>]*>/g;
-const DATE_RE = /data-date="(\d{4}-\d{2}-\d{2})"/;
+const DAY_TAG_RE = /<[^>]*data-date="(\d{4}-\d{2}-\d{2})"[^>]*>/g;
 const LEVEL_RE = /data-level="([0-4])"/;
 const TOTAL_RE = /([\d,]+)\s+contributions?\s+in the last year/;
 const DAY_MS = 86_400_000;
@@ -16,12 +15,11 @@ const CACHE_HEADERS = {
 };
 
 function parse(html: string) {
-  const days = new Map<string, number>();
-  for (const [tag] of html.matchAll(DAY_TAG_RE)) {
-    const date = DATE_RE.exec(tag)?.[1];
+  const days = new Map<number, number>();
+  for (const [tag, date] of html.matchAll(DAY_TAG_RE)) {
     const level = LEVEL_RE.exec(tag)?.[1];
-    if (date && level) {
-      days.set(date, Number(level));
+    if (level) {
+      days.set(Date.parse(date), Number(level));
     }
   }
 
@@ -30,11 +28,11 @@ function parse(html: string) {
     return null;
   }
 
-  const sorted = [...days.entries()].toSorted(([a], [b]) => a.localeCompare(b));
+  const sorted = [...days].toSorted(([a], [b]) => a - b);
   const weeks: number[][] = [];
+  let week: number[] | undefined;
   let previousDate = 0;
-  for (const [date, level] of sorted) {
-    const timestamp = Date.parse(`${date}T00:00:00Z`);
+  for (const [timestamp, level] of sorted) {
     if (
       !Number.isFinite(timestamp) ||
       (previousDate && timestamp - previousDate !== DAY_MS)
@@ -44,14 +42,11 @@ function parse(html: string) {
     previousDate = timestamp;
 
     const day = new Date(timestamp).getUTCDay();
-    if (day === 0 || weeks.length === 0) {
-      weeks.push(new Array<number>(7).fill(-1));
+    if (day === 0 || !week) {
+      week = new Array<number>(7).fill(-1);
+      weeks.push(week);
     }
-    const currentWeek = weeks.at(-1);
-    if (!currentWeek) {
-      return null;
-    }
-    currentWeek[day] = level;
+    week[day] = level;
   }
 
   const total = Number(totalMatch.replaceAll(",", ""));
@@ -85,17 +80,12 @@ export const Route = createFileRoute("/api/github/contributions")({
             );
           }
 
-          return Response.json(data, {
-            headers: CACHE_HEADERS,
-          });
+          return Response.json(data, { headers: CACHE_HEADERS });
         } catch (error) {
           console.error("Failed to fetch GitHub contributions:", error);
           return Response.json(
             { error: "Failed to fetch GitHub contributions" },
-            {
-              status: 502,
-              headers: { "Cache-Control": "no-store" },
-            }
+            { status: 502 }
           );
         }
       },

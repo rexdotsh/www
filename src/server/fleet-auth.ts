@@ -1,20 +1,15 @@
 import { env } from "cloudflare:workers";
 import { HOSTS, hmac, hostKey, type Sample } from "@/lib/fleet";
+import { readBody } from "@/server/api";
+import { safeEqual } from "@/server/auth";
 
 const SKEW_S = 300;
 const MAX_BODY = 16 * 1024;
 const MAX_CONTAINERS = 1000;
 const SIG_RE = /^[0-9a-f]{64}$/;
 
-const enc = new TextEncoder();
-
 // FLEET_SECRET is fixed per deploy, so a box's derived key can live as long as the isolate.
 const keys = new Map<string, Promise<string>>();
-
-// Workers' SubtleCrypto has timingSafeEqual; the DOM lib doesn't know.
-const subtle = crypto.subtle as SubtleCrypto & {
-  timingSafeEqual: (a: BufferSource, b: BufferSource) => boolean;
-};
 
 type Verified =
   | { ok: true; host: string; sample: Sample; ts: number }
@@ -25,19 +20,16 @@ export async function verify(request: Request): Promise<Verified> {
   const host = request.headers.get("x-fleet-host") ?? "";
   const ts = Number(request.headers.get("x-fleet-ts"));
   const sig = request.headers.get("x-fleet-sig") ?? "";
-  if (!(host in HOSTS && Number.isInteger(ts) && SIG_RE.test(sig)))
+  if (!(Object.hasOwn(HOSTS, host) && Number.isInteger(ts) && SIG_RE.test(sig)))
     return { ok: false, status: 400 };
   if (Math.abs(Date.now() / 1000 - ts) > SKEW_S)
     return { ok: false, status: 401 };
-  if (Number(request.headers.get("content-length")) > MAX_BODY)
-    return { ok: false, status: 413 };
-  const body = await request.text();
-  if (body.length > MAX_BODY) return { ok: false, status: 413 };
+  const body = await readBody(request, MAX_BODY);
+  if (body === null) return { ok: false, status: 413 };
   const key = keys.get(host) ?? hostKey(env.FLEET_SECRET, host);
   keys.set(host, key);
   const expected = await hmac(await key, `${ts}.${body}`);
-  if (!subtle.timingSafeEqual(enc.encode(expected), enc.encode(sig)))
-    return { ok: false, status: 401 };
+  if (!safeEqual(expected, sig)) return { ok: false, status: 401 };
   const sample = parse(body);
   return sample
     ? { ok: true, host, sample, ts: ts * 1000 }
@@ -46,7 +38,10 @@ export async function verify(request: Request): Promise<Verified> {
 
 const num = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v);
-const nums = (v: unknown, n: number): v is number[] =>
+const nums = <N extends 2 | 3>(
+  v: unknown,
+  n: N
+): v is N extends 2 ? [number, number] : [number, number, number] =>
   Array.isArray(v) && v.length === n && v.every(num);
 
 const parse = (text: string): Sample | null => {
@@ -90,9 +85,9 @@ const parse = (text: string): Sample | null => {
     containers: list,
     cpu: Math.round(cpu),
     cpus,
-    disk: disk as [number, number],
-    load: load as [number, number, number],
-    mem: mem as [number, number],
+    disk,
+    load,
+    mem,
     os: os.slice(0, 32),
   };
 };
