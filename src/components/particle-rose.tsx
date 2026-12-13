@@ -49,6 +49,21 @@ const TAU = Math.PI * 2;
 const ACTIVATE_FADE_MS = 350;
 
 const BLEED = 1.24;
+const LINES = ASCII_ROSE.split("\n");
+const COLS = Math.max(...LINES.map((line) => line.length));
+const GRID = Math.ceil(Math.sqrt(ASCII_ROSE.replaceAll(/\s/g, "").length));
+
+// Each edge starts at a negative coordinate and moves along one axis.
+const EDGES: { x: number; y: number; z: number; axis: "x" | "y" | "z" }[] = [];
+for (const x of [-1, 1]) {
+  for (const y of [-1, 1]) {
+    for (const z of [-1, 1]) {
+      if (z < 0) EDGES.push({ x, y, z, axis: "z" });
+      if (y < 0) EDGES.push({ x, y, z, axis: "y" });
+      if (x < 0) EDGES.push({ x, y, z, axis: "x" });
+    }
+  }
+}
 
 const BLUSH_RADIUS_RATIO = 0.26;
 const BLUSH_STRENGTH = 0.8;
@@ -111,19 +126,15 @@ function readPalette(host: HTMLElement): Rgb[] {
 }
 
 function buildParticles(size: number, scattered: boolean): Particle[] {
-  const lines = ASCII_ROSE.split("\n");
-  const rows = lines.length;
-  const cols = Math.max(...lines.map((line) => line.length));
   const inner = size / BLEED;
   const pad = (size - inner) / 2;
-  const cellW = inner / cols;
-  const cellH = inner / rows;
+  const cellW = inner / COLS;
+  const cellH = inner / LINES.length;
   const center = size / 2;
   const maxRadius = inner / 2;
   const particles: Particle[] = [];
 
-  for (let row = 0; row < rows; row += 1) {
-    const line = lines[row];
+  for (const [row, line] of LINES.entries()) {
     for (let col = 0; col < line.length; col += 1) {
       const ch = line[col];
       if (ch === " ") {
@@ -165,12 +176,11 @@ function buildParticles(size: number, scattered: boolean): Particle[] {
     }
   }
 
-  const g = Math.ceil(Math.sqrt(particles.length));
-  const gridCell = (inner * 0.95) / g;
+  const gridCell = (inner * 0.95) / GRID;
   const gridOffset = (size - inner * 0.95) / 2;
   particles.forEach((p, index) => {
-    p.gridX = gridOffset + ((index % g) + 0.5) * gridCell;
-    p.gridY = gridOffset + (Math.floor(index / g) + 0.5) * gridCell;
+    p.gridX = gridOffset + ((index % GRID) + 0.5) * gridCell;
+    p.gridY = gridOffset + (Math.floor(index / GRID) + 0.5) * gridCell;
   });
 
   const c = size / 2;
@@ -248,38 +258,14 @@ function buildParticles(size: number, scattered: boolean): Particle[] {
     }
   });
 
-  const corners: [number, number, number][] = [];
-  for (const x of [-1, 1]) {
-    for (const y of [-1, 1]) {
-      for (const z of [-1, 1]) {
-        corners.push([x, y, z]);
-      }
-    }
-  }
-  const edges: [number, number][] = [];
-  corners.forEach((a, i) => {
-    corners.forEach((b, j) => {
-      if (
-        i < j &&
-        Math.abs(a[0] - b[0]) +
-          Math.abs(a[1] - b[1]) +
-          Math.abs(a[2] - b[2]) ===
-          2
-      ) {
-        edges.push([i, j]);
-      }
-    });
-  });
   particles.forEach((p, index) => {
-    const edge = index % edges.length;
-    const [ai, bi] = edges[edge];
-    const count =
-      Math.floor(particles.length / edges.length) +
-      (edge < particles.length % edges.length ? 1 : 0);
-    const s = (Math.floor(index / edges.length) + 0.5) / count;
-    p.cubeX = corners[ai][0] + (corners[bi][0] - corners[ai][0]) * s;
-    p.cubeY = corners[ai][1] + (corners[bi][1] - corners[ai][1]) * s;
-    p.cubeZ = corners[ai][2] + (corners[bi][2] - corners[ai][2]) * s;
+    const edge = index % EDGES.length;
+    const { x, y, z, axis } = EDGES[edge];
+    const count = Math.ceil((particles.length - edge) / EDGES.length);
+    const pos = -1 + (2 * Math.floor(index / EDGES.length) + 1) / count;
+    p.cubeX = axis === "x" ? pos : x;
+    p.cubeY = axis === "y" ? pos : y;
+    p.cubeZ = axis === "z" ? pos : z;
   });
 
   const sampler = document.createElement("canvas");
@@ -332,7 +318,9 @@ export default function ParticleRose({
   const modeRef = useRef<RoseMode>(mode);
   modeRef.current = mode;
   const wakeRef = useRef<() => void>(() => undefined);
-  const loadArtRef = useRef<(url: string | null) => void>(() => undefined);
+  const loadArtRef = useRef<(image: HTMLImageElement | null) => void>(
+    () => undefined
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -361,7 +349,7 @@ export default function ParticleRose({
     let activationEnd = 0;
     let idleWakeTimer: ReturnType<typeof setTimeout> | undefined;
     let palette = readPalette(container);
-    const pointer = { active: false, x: -9999, y: -9999 };
+    const pointer = { active: false, x: 0, y: 0 };
     let inViewport = true;
     let settled = false;
 
@@ -377,42 +365,29 @@ export default function ParticleRose({
       if (!artImage || particles.length === 0) {
         return;
       }
-      const g = Math.ceil(Math.sqrt(particles.length));
       try {
         const sampler = document.createElement("canvas");
-        sampler.width = g;
-        sampler.height = g;
+        sampler.width = GRID;
+        sampler.height = GRID;
         const samplerContext = sampler.getContext("2d");
         if (!samplerContext) {
           return;
         }
-        samplerContext.drawImage(artImage, 0, 0, g, g);
-        const { data } = samplerContext.getImageData(0, 0, g, g);
+        samplerContext.drawImage(artImage, 0, 0, GRID, GRID);
+        const { data } = samplerContext.getImageData(0, 0, GRID, GRID);
         particles.forEach((p, index) => {
           const o = index * 4;
           p.art = [data[o], data[o + 1], data[o + 2]];
         });
         hasArt = true;
       } catch {
-        for (const p of particles) {
-          p.art = undefined;
-        }
+        // Cross-origin covers may display but disallow reading pixels.
       }
     };
 
-    loadArtRef.current = (url) => {
-      artImage = null;
-      hasArt = false;
-      if (!url) {
-        return;
-      }
-      const image = new Image();
-      image.crossOrigin = "anonymous";
-      image.onload = () => {
-        artImage = image;
-        applyArt();
-      };
-      image.src = url;
+    loadArtRef.current = (image) => {
+      artImage = image;
+      applyArt();
     };
 
     const setup = (scattered: boolean) => {
@@ -427,10 +402,9 @@ export default function ParticleRose({
         0
       );
       tint();
-      const rows = ASCII_ROSE.split("\n").length;
       const inner = size / BLEED;
-      const gridCell = (inner * 0.95) / Math.ceil(Math.sqrt(particles.length));
-      baseFont = `600 ${(inner / rows) * 1.05}px "Geist Mono Variable", monospace`;
+      const gridCell = (inner * 0.95) / GRID;
+      baseFont = `600 ${(inner / LINES.length) * 1.05}px "Geist Mono Variable", monospace`;
       artFont = `700 ${gridCell * 1.5}px "Geist Mono Variable", monospace`;
       context.font = baseFont;
       context.textAlign = "center";
@@ -458,7 +432,14 @@ export default function ParticleRose({
       y0: number;
     }
     let petal: Petal | null = null;
-    let nextPetalAt = performance.now() + 9000 + Math.random() * 8000;
+    const nextPetal = (now: number) => now + 9000 + Math.random() * 8000;
+    let nextPetalAt = nextPetal(performance.now());
+
+    const clearPetal = (next: number) => {
+      petal = null;
+      backdrop.width = 0;
+      nextPetalAt = next;
+    };
 
     // Moves the petal and returns its opacity, or null once it's home.
     const stepPetal = (falling: Petal, now: number) => {
@@ -479,7 +460,9 @@ export default function ParticleRose({
         return 0;
       }
       const u = (now - falling.startAt) / 900;
-      return u < 1 ? u : null;
+      if (u < 1) return u;
+      clearPetal(now + 14_000 + Math.random() * 10_000);
+      return null;
     };
 
     const tick = (now: number) => {
@@ -495,6 +478,7 @@ export default function ParticleRose({
       const [glowR, glowG, glowB] = palette[GLOW];
       const resting = mode === "rest";
       const artMode = mode === "art" && hasArt;
+      const artFade = artMode ? artFadeRef.current ** 1.5 : 0;
       const cubeAngle = t * 0.7;
       const cubeCos = Math.cos(cubeAngle);
       const cubeSin = Math.sin(cubeAngle);
@@ -521,17 +505,13 @@ export default function ParticleRose({
         }
       }
       if (petal && !resting) {
-        petal = null;
-        nextPetalAt = now + 9000 + Math.random() * 8000;
+        clearPetal(nextPetal(now));
       }
       settled &&= petal !== null && !pointer.active;
 
       if (settled && petal) {
         const fade = stepPetal(petal, now);
         if (fade === null) {
-          petal = null;
-          nextPetalAt = now + 14_000 + Math.random() * 10_000;
-          backdrop.width = 0;
           drawStatic();
           raf = 0;
           scheduleIdleWake();
@@ -560,13 +540,7 @@ export default function ParticleRose({
         let { ch } = p;
 
         if (petal?.p === p) {
-          const fade = stepPetal(petal, now);
-          if (fade === null) {
-            petal = null;
-            nextPetalAt = now + 14_000 + Math.random() * 10_000;
-          } else {
-            alpha *= fade;
-          }
+          alpha *= stepPetal(petal, now) ?? 1;
         } else {
           const dx = p.homeX - center;
           const dy = p.homeY - center;
@@ -642,13 +616,12 @@ export default function ParticleRose({
 
         context.globalAlpha = alpha;
         if (artMode && p.art) {
-          const k = artFadeRef.current ** 1.5;
           const [r, g, b] = p.art;
           const [rr, rg, rb] = p.rgb;
           context.fillStyle = toCss(
-            r + (rr - r) * k,
-            g + (rg - g) * k,
-            b + (rb - b) * k
+            r + (rr - r) * artFade,
+            g + (rg - g) * artFade,
+            b + (rb - b) * artFade
           );
           context.fillText("#", p.x, p.y);
         } else if (blush > 0) {
@@ -731,6 +704,9 @@ export default function ParticleRose({
 
     const restart = (scattered: boolean) => {
       stop();
+      // The falling petal and its backdrop belong to the old particle grid.
+      if (petal) clearPetal(nextPetal(performance.now()));
+      settled = false;
       setup(scattered);
       initialized = true;
       if (reduceMotion) {
@@ -741,23 +717,16 @@ export default function ParticleRose({
       }
     };
 
-    const toLocal = (event: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-    };
-
     const onPointerMove = (event: PointerEvent) => {
-      const local = toLocal(event);
-      pointer.x = local.x;
-      pointer.y = local.y;
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = event.clientX - rect.left;
+      pointer.y = event.clientY - rect.top;
       pointer.active = true;
       start();
     };
 
     const onPointerLeave = () => {
       pointer.active = false;
-      pointer.x = -9999;
-      pointer.y = -9999;
       start();
     };
 
@@ -768,15 +737,11 @@ export default function ParticleRose({
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      const local = toLocal(event);
-      pointer.active = true;
-      pointer.x = local.x;
-      pointer.y = local.y;
-      start();
+      onPointerMove(event);
       const burstRadius = size * 0.38;
       for (const p of particles) {
-        const dx = p.x - local.x;
-        const dy = p.y - local.y;
+        const dx = p.x - pointer.x;
+        const dy = p.y - pointer.y;
         const dist = Math.hypot(dx, dy);
         if (dist < burstRadius && dist > 0.01) {
           const force = (1 - dist / burstRadius) * 22;
@@ -872,7 +837,15 @@ export default function ParticleRose({
   }, [mode]);
 
   useEffect(() => {
-    loadArtRef.current(artUrl);
+    loadArtRef.current(null);
+    if (!artUrl) return;
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => loadArtRef.current(image);
+    image.src = artUrl;
+    return () => {
+      image.onload = null;
+    };
   }, [artUrl]);
 
   const inset = `${(((BLEED - 1) / 2) * 100).toFixed(0)}%`;
