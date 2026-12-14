@@ -1,3 +1,91 @@
 @import "./fonts-body.css";
 @import "./sentence.css";
 @import "./guestbook.css";
+
+.night-garden {
+  display: none;
+}
+
+@media screen {
+  [data-theme="dark"] .rose-lift {
+    position: relative;
+  }
+
+  [data-theme="dark"] .rose-lift::before {
+    content: "";
+    position: absolute;
+    width: min(64vw, 300px);
+    aspect-ratio: 1;
+    top: 0;
+    background: #80e89d17;
+    border-radius: 50%;
+    filter: blur(65px);
+    pointer-events: none;
+  }
+
+  [data-theme="dark"] .night-garden {
+    display: block;
+    position: absolute;
+    width: min(64vw, 300px);
+    top: 0;
+    overflow: visible;
+    pointer-events: none;
+    fill: #fff5a4;
+    transition: opacity 0.4s;
+  }
+
+  @media (min-width: 768px) {
+    [data-theme="dark"] .night-garden,
+    [data-theme="dark"] .rose-lift::before {
+      width: 100%;
+    }
+  }
+
+  .rose-lift:has(canvas:hover) .night-garden {
+    opacity: 0.5;
+  }
+  .night-garden circle {
+    filter: drop-shadow(0 0 4px #ffee66) drop-shadow(0 0 10px #ffe479);
+    animation: firefly 7s ease-in-out infinite alternate;
+  }
+  .flutter {
+    animation: wings 5s ease-in-out infinite;
+  }
+  .night-garden > g:nth-of-type(2) .flutter {
+    animation-delay: -2s;
+  }
+  .night-garden > g:nth-of-type(3) .flutter {
+    animation-delay: -3.4s;
+  }
+}
+
+@keyframes firefly {
+  0% {
+    opacity: 0.22;
+    transform: translate(-4px, -12px);
+  }
+  33% {
+    opacity: 1;
+  }
+  66% {
+    opacity: 0.45;
+    transform: translate(6px, 7px);
+  }
+  100% {
+    opacity: 0.95;
+    transform: translate(15px, -4px);
+  }
+}
+
+@keyframes wings {
+  0%,
+  72%,
+  86%,
+  100% {
+    transform: scaleX(1);
+  }
+  78%,
+  92% {
+    transform: scaleX(0.58) translateY(-5px);
+  }
+}
