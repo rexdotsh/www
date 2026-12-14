@@ -21,19 +21,15 @@ import { getJson, isTouch, whenIdle } from "@/lib/utils";
 function PeekCard({
   children,
   compact = false,
-  fit = false,
   label,
 }: {
   children: ReactNode;
   compact?: boolean;
-  fit?: boolean;
   label: string;
 }) {
   const size = compact
     ? "w-fit max-w-64 px-3.5 pt-4 pb-3"
-    : fit
-      ? "w-fit max-w-64 px-4 pt-4 pb-4"
-      : "w-60 px-4 pt-4 pb-4";
+    : "w-60 px-4 pt-4 pb-4";
   return (
     <span
       className={`peek-card block rounded-xl border border-ink/10 bg-card text-left font-mono not-italic ${size}`}
@@ -90,9 +86,35 @@ export function HiPeek({ handle }: { handle: string }) {
   };
 
   return (
-    <PeekCard fit label="say hi">
-      <a className="group block" href={LINKS.email} onClick={onEmail}>
-        <span className="block whitespace-nowrap text-ink text-xs group-hover:text-rose">
+    <PeekCard label="say hi">
+      <svg aria-hidden="true" className="postage" viewBox="0 0 84 72">
+        <g transform="rotate(8 54 36)">
+          <path
+            d="M30 6h48v60H30z"
+            fill="currentColor"
+            stroke="var(--card)"
+            strokeDasharray=".1 5.9"
+            strokeLinecap="round"
+            strokeWidth="4"
+          />
+          <g fill="none" stroke="var(--card)">
+            <path d="M35 11h38v50H35zM38 14h32v44H38z" strokeWidth=".7" />
+            <path
+              d="M52 56Q59 46 53 34M55 49Q60 39 68 40Q63 50 55 49M55 45Q46 46 42 37Q52 37 55 45M54 36Q41 33 44 23Q48 16 57 20Q64 19 65 26Q65 34 54 36ZM44 24Q53 23 59 34M64 23Q51 25 51 35M49 23Q52 19 58 24"
+              strokeWidth="1.5"
+            />
+          </g>
+        </g>
+        <path
+          d="M1 43q8-6 17 0t17 0t17 0M1 48q8-6 17 0t17 0t17 0M1 53q8-6 17 0t17 0t17 0"
+          fill="none"
+          opacity=".7"
+          stroke="var(--ink)"
+          strokeWidth="1.3"
+        />
+      </svg>
+      <a className="group block w-fit" href={LINKS.email} onClick={onEmail}>
+        <span className="block whitespace-nowrap font-serif-display text-ink text-2xl group-hover:text-rose">
           <span className="hi-email" data-done={copied ? "" : undefined}>
             {EMAIL}
           </span>
@@ -113,12 +135,12 @@ export function HiPeek({ handle }: { handle: string }) {
         </span>
       </a>
       <a
-        className="group mt-2.5 block"
+        className="group mt-2.5 block w-fit"
         href={LINKS.twitter}
         rel="noopener noreferrer"
         target="_blank"
       >
-        <span className="block whitespace-nowrap text-ink text-xs group-hover:text-rose">
+        <span className="block whitespace-nowrap text-ink text-sm group-hover:text-rose">
           @{handle}
         </span>
         <span className="block whitespace-nowrap text-[10px] text-muted">
