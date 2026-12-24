@@ -5,7 +5,6 @@ import { safeEqual } from "@/server/auth";
 
 const SKEW_S = 300;
 const MAX_BODY = 16 * 1024;
-const MAX_CONTAINERS = 1000;
 const SIG_RE = /^[0-9a-f]{64}$/;
 
 // FLEET_SECRET is fixed per deploy, so a box's derived key can live as long as the isolate.
@@ -51,10 +50,15 @@ const parse = (text: string): Sample | null => {
   } catch {
     return null;
   }
-  const { boot, containers, cpu, cpus, disk, load, mem, os } = raw;
+  const { boot, cpu, cpus, disk, load, mem, os } = raw;
+  // Older agents list every container instead of counting them.
+  const containers = Array.isArray(raw.containers)
+    ? raw.containers.length
+    : raw.containers;
   if (
     !(
       num(boot) &&
+      num(containers) &&
       num(cpu) &&
       num(cpus) &&
       nums(disk, 2) &&
@@ -65,24 +69,9 @@ const parse = (text: string): Sample | null => {
   ) {
     return null;
   }
-  // `containers` is a list, or just a count from boxes that keep names to themselves.
-  const list = Array.isArray(containers)
-    ? containers.flatMap((c) =>
-        typeof c?.n === "string" && typeof c.s === "string"
-          ? [{ n: c.n, s: c.s, m: num(c.m) ? c.m : undefined }]
-          : []
-      )
-    : new Array<Sample["containers"][number]>(
-        num(containers) &&
-          Number.isInteger(containers) &&
-          containers >= 0 &&
-          containers <= MAX_CONTAINERS
-          ? containers
-          : 0
-      ).fill({ n: "", s: "" });
   return {
     boot,
-    containers: list,
+    containers,
     cpu: Math.round(cpu),
     cpus,
     disk,

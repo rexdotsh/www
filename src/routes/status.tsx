@@ -130,7 +130,8 @@ const rise = (ms: number) => ({ animationDelay: `${ms}ms` });
 function StatusPage() {
   const { fleet: initial, now } = Route.useLoaderData();
   const fleet = useLiveFleet(initial);
-  const { hosts, services, answering } = fleet;
+  const { hosts } = fleet;
+  const services = hosts.reduce((sum, h) => sum + h.services, 0);
   const off = hosts.filter((h) => h.health === "off");
 
   return (
@@ -153,12 +154,7 @@ function StatusPage() {
           </h1>
 
           <p className="lead rise mt-2" style={rise(70)}>
-            {words(hosts.length)} machines, {words(services)} services,{" "}
-            {answering === services
-              ? "all answering."
-              : answering === 0
-                ? "none answering."
-                : `${words(answering)} answering.`}
+            {words(hosts.length)} machines, {words(services)} services.
             {off.length > 0 ? (
               <span className="text-muted">
                 {" "}
