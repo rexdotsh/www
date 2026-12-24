@@ -28,8 +28,8 @@ export const fleet = () => env.FLEET.getByName("fleet");
 
 export const fleetSnapshot = async (): Promise<Fleet> => {
   // RPC results carry Symbol.dispose and widen tuples; the DO built a real Fleet.
-  const { hosts, services, measuredAt } = await fleet().snapshot();
-  return { hosts, services, measuredAt } as Fleet;
+  const { hosts, measuredAt } = await fleet().snapshot();
+  return { hosts, measuredAt } as Fleet;
 };
 
 const BOT_RE =
