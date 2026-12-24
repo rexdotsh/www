@@ -50,11 +50,7 @@ const parse = (text: string): Sample | null => {
   } catch {
     return null;
   }
-  const { boot, cpu, cpus, disk, load, mem, os } = raw;
-  // Older agents list every container instead of counting them.
-  const containers = Array.isArray(raw.containers)
-    ? raw.containers.length
-    : raw.containers;
+  const { boot, containers, cpu, cpus, disk, load, mem, os } = raw;
   if (
     !(
       num(boot) &&
